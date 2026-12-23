@@ -1,19 +1,28 @@
-# Parande Baza store, first version
+# Parande Baza store, second version
 
-Static storefront in Persian: landing, product list, product pages, cart and checkout. No runtime dependencies.
+Static storefront in Persian: landing, product list with search and filters, product pages with a gallery, cart, checkout with a 15-minute stock hold, failed payment, invoice and a small magazine. No runtime dependencies.
 
 | Path | What it is |
 | --- | --- |
-| `assets/catalog.js` | Products, prices per kilo, pack sizes and stock. All values are samples. |
+| `assets/catalog.js` | Products, birds, prices per kilo, pack sizes, stock and photo credits. All values are samples. |
 | `assets/engine.js` | Weight, price and stock rules, free of DOM code |
-| `assets/app.js` | Page behaviour and the saved cart |
+| `assets/holds.js` | The 15-minute stock hold, free of DOM code |
+| `assets/search.js` | Product search |
+| `assets/routes.js` | Every link in the site |
+| `assets/views.js` | Markup shared by the generator and the browser |
+| `assets/app.js` | Page behaviour and saved state |
 | `assets/store.css` | Styles |
+| `_src/articles.mjs` | Magazine articles, with their sources |
 | `_src/templates.mjs`, `_src/build.mjs` | Page templates and the generator |
 
-The `index.html` files are generated. After changing the catalogue or a template:
+The `index.html` files are generated. After changing the catalogue, an article or a template:
 
     node _src/build.mjs
-    node --test _src/test/engine.test.mjs
+    node --test _src/test/*.mjs
+
+`node _src/build.mjs <folder>` also writes a one-page preview to that folder.
+
+Product pictures are `assets/img/p/<slug>-<view>.webp`, plus a small `-s` copy. Views: `sack`, `pouch`, `bowl`, `mac` (close-up). `bowl` is optional: without a file it is left out of the gallery at build time.
 
 ## Weight rules
 
@@ -21,9 +30,15 @@ The `index.html` files are generated. After changing the catalogue or a template
 - If loose stock runs out, a bag is opened and its weight moves to loose.
 - Price per kilo changes at 50 kg and 500 kg, counting all bags and kilos of one product in the cart. Small packs have their own price.
 
+## Stock hold
+
+Opening the checkout holds the cart for 15 minutes. Editing the cart does not add time. A failed payment keeps the hold; a paid order turns it into a sale.
+
+Holds and orders are saved in the browser, so other tabs of the same browser see them, but other devices do not. Paid test orders free their stock after a day, or with the reset button under the invoice.
+
 ## Not built yet
 
-Orders stay in the browser. There is no server, bank gateway or SMS, and reserving stock is only calculated on the page. Before launch, price and stock must be checked again on the server.
+There is no server, bank gateway or SMS. Before launch the server must own the hold, its clock, the stock and the prices. The E-namad box in the footer is a placeholder until the client's own code arrives.
 
 ## Font
 
@@ -31,4 +46,4 @@ Yekan Bakh is first in the font list. Add its licensed files and `@font-face` in
 
 ## Credits
 
-Rooster photo: Mark Peters Photography, CC BY 2.0, edited (credit in the footer must stay). Font: Vazirmatn, SIL OFL. Icons: Lucide, ISC.
+Photo credits are on the credits page, which must stay linked from the footer. Font: Vazirmatn, SIL OFL. Icons: Lucide, ISC.

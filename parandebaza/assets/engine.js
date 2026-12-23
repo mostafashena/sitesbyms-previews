@@ -50,13 +50,23 @@ function allocatePacks(stock, size, n) {
   return { bags: [], loose: 0, opened: 0, packs: { w: size, n: got }, short: (n - got) * size };
 }
 
+/** Stock of one product after `taken` lines (other shoppers' holds and paid orders) are removed. */
+export function stockAfter(product, taken = []) {
+  const stock = openStock(product);
+  for (const l of taken) {
+    if (l.slug !== product.slug) continue;
+    if (isWeightPriced(l)) allocate(stock, lineGrams(l)); else allocatePacks(stock, l.pack, l.n);
+  }
+  return stock;
+}
+
 /** Prices a whole cart and reserves stock line by line, so two lines never count the same bag twice. */
-export function quoteCart(lines, catalog) {
+export function quoteCart(lines, catalog, taken = []) {
   const stocks = {}, weights = {};
   for (const l of lines) if (isWeightPriced(l)) weights[l.slug] = (weights[l.slug] ?? 0) + lineGrams(l);
   const out = lines.map(line => {
     const product = catalog[line.slug];
-    const stock = stocks[line.slug] ??= openStock(product);
+    const stock = stocks[line.slug] ??= stockAfter(product, taken);
     const grams = lineGrams(line);
     const byWeight = isWeightPriced(line);
     const tier = byWeight ? tierOf(weights[line.slug]) : 'pack';

@@ -1,30 +1,41 @@
-import { products, bySlug, BAG, MIN_WEIGHT } from './catalog.js';
-import { quoteCart, addLine, cleanLines, betterStep, lineKey, isWeightPriced, tierOf } from './engine.js';
-import { num, toman, weight, packName, packCount, readAmount, latin, loadText } from './format.js';
+import { products, bySlug, birds, kinds, sizes, BAG, MIN_WEIGHT } from './catalog.js';
+import { quoteCart, addLine, cleanLines, betterStep, lineKey, isWeightPriced, tierOf, stockAfter, stockGrams } from './engine.js';
+import { num, toman, weight, packName, packCount, readAmount, latin, loadText, words, when, clock } from './format.js';
 import { href, productRoute } from './routes.js';
+import { search } from './search.js';
+import { makeHolds, HOLD_MS } from './holds.js';
+import { ic, shot, orderBox, step } from './views.js';
 
 const html = document.documentElement;
 const ctx = { root: html.dataset.root, preview: 'preview' in html.dataset };
 const link = (name, sub) => href(name, { ...ctx, sub });
+const visit = (name, sub) => { location.href = link(name, sub); };
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const pic = slug => `<img src="${ctx.root}assets/img/${slug}-s.webp" width="240" height="363" alt="">`;
-const UNIT = { g: 1, kg: 1000, t: 1e6 };
+const lineShot = l => shot(ctx, l.slug, isWeightPriced(l) ? 'sack' : 'pouch', true);
+const pic = l => `<img src="${lineShot(l)}" width="150" height="200" alt="">`;
+const UNIT = { kg: 1000, t: 1e6 };
 
 /* ---------- saved state ---------- */
 const memory = {};
-const save = (k, v, box = 'localStorage') => { memory[k] = v; try { window[box].setItem(k, JSON.stringify(v)); } catch { /* storage is off: keep it for this page */ } };
-const load = (k, box = 'localStorage') => { try { return JSON.parse(window[box].getItem(k)) ?? memory[k]; } catch { return memory[k]; } };
-const CART = 'pb.cart.v1', DRAFT = 'pb.checkout.v1';
+const box = kind => ({
+  get(k) { try { const v = window[kind].getItem(k); return v === null ? memory[k] : JSON.parse(v); } catch { return memory[k]; } },
+  set(k, v) { memory[k] = v; try { window[kind].setItem(k, JSON.stringify(v)); } catch { /* storage is off: keep it for this page */ } },
+});
+const local = box('localStorage'), session = box('sessionStorage');
+const CART = 'pb.cart.v1', DRAFT = 'pb.checkout.v1', ORDERS = 'pb.orders.v1', TRY = 'pb.try.v1', FIND = 'pb.find.v1', ME = 'pb.me.v1';
+if (!session.get(ME)) session.set(ME, Math.random().toString(36).slice(2));
+const holds = makeHolds(local, session.get(ME));
 
-let lines = cleanLines(load(CART), bySlug);
-const quote = (l = lines) => quoteCart(l, bySlug);
-function setLines(next) { lines = next; save(CART, lines); badge(); }
-function badge() {
-  for (const b of $$('[data-cart-count]')) { b.textContent = num(lines.length); b.hidden = !lines.length; }
+let lines = cleanLines(local.get(CART), bySlug);
+const quote = (l = lines) => quoteCart(l, bySlug, holds.taken());
+function setLines(next) {
+  lines = next; local.set(CART, lines);
+  if (holds.mine()) { if (lines.length && quote().ok) holds.take(lines); else holds.release(); }
+  badge();
 }
+function badge() { for (const b of $$('[data-cart-count]')) { b.textContent = num(lines.length); b.hidden = !lines.length; } }
 
 let toastTimer;
 function toast(text, withCart = true) {
@@ -34,203 +45,248 @@ function toast(text, withCart = true) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('on'), 5000);
 }
-
 const describe = l => l.kind === 'weight' ? weight(l.g) : packCount(l.pack, l.n);
-
 /** What the parcel is made of, unless that would only repeat the order. */
 const mix = (l, tag) => { const t = loadText(l.load); return l.load.short || t === describe(l.line) ? '' : `<${tag} class="mix">${t}</${tag}>`; };
 
-/** Grams (or packs) of this kind that can still be added next to what is in the cart. */
-function room(line) {
-  const p = bySlug[line.slug], rest = quote();
-  if (isWeightPriced(line)) {
-    const all = p.stock.bags.reduce((s, [w, n]) => s + w * n, p.stock.loose);
-    return all - rest.lines.filter(l => l.line.slug === line.slug && isWeightPriced(l.line)).reduce((s, l) => s + l.grams, 0);
-  }
-  const mine = lines.find(l => lineKey(l) === lineKey(line));
-  return (p.stock.packs[line.pack] ?? 0) - (mine?.n ?? 0);
-}
-function shortage(line) {
-  const left = Math.max(0, room(line));
-  const inCart = lines.some(l => l.slug === line.slug);
-  const what = isWeightPriced(line) ? weight(left) : packCount(line.pack, left);
-  if (!left) return inCart ? 'همهٔ موجودی این کالا در سبد شماست.' : 'این کالا فعلاً موجود نیست.';
-  return inCart ? `با احتساب سبد شما، ${what} دیگر موجود است.` : `موجودی فعلی ${what} است.`;
-}
-function add(line) {
-  const next = addLine(lines, line);
-  const q = quote(next);
-  if (q.lines.some(l => l.line.slug === line.slug && l.load.short)) { toast(shortage(line), false); return false; }
-  setLines(next);
-  toast(`${describe(line)} ${bySlug[line.slug].name} به سبد اضافه شد.`);
-  return true;
+/** The first line of `next` that stock cannot cover, in words, or ''. */
+function shortage(next, slug) {
+  const l = quote(next).lines.find(x => x.load.short && (!slug || x.line.slug === slug));
+  if (!l) return '';
+  const stock = stockAfter(l.product, holds.taken()), held = holds.taken().some(t => t.slug === l.line.slug);
+  const left = isWeightPriced(l.line) ? weight(stockGrams(stock)) : packCount(l.line.pack, stock.packs[l.line.pack] ?? 0);
+  return `موجودی ${left} است${lines.some(x => x.slug === l.line.slug) ? ' و بخشی از آن در سبد شماست' : ''}.${held ? ' قسمتی از موجودی فعلا برای خریدار دیگری نگه داشته شده.' : ''}`;
 }
 
-/** Reads an amount field. Returns { g } or { error }. */
-function readWeight(input) {
-  const unit = $(`[name="${input.id}-unit"]:checked`).value, n = readAmount(input.value);
-  if (Number.isNaN(n)) return { error: 'مقدار را با عدد بنویسید، مثلاً ۵ یا ۲٫۵.' };
-  const g = Math.round(n * UNIT[unit]);
-  if (g < MIN_WEIGHT) return { error: `کمترین مقدار سفارش ${weight(MIN_WEIGHT)} است.` };
-  return { g };
-}
-function writeWeight(input, g) {
-  const unit = g >= 1e6 && g % 10_000 === 0 ? 't' : g >= 1000 ? 'kg' : 'g';
-  input.value = num(g / UNIT[unit]);
-  $(`[name="${input.id}-unit"][value="${unit}"]`).checked = true;
+/* ---------- ordering several packs at once ---------- */
+function order(form, onAdd) {
+  const slug = form.dataset.orderBox, product = bySlug[slug];
+  const msg = $('[data-msg]', form), big = $('[data-weight]', form), button = $('[type=submit]', form);
+  const read = () => {
+    const out = [];
+    for (const i of $$('[data-n]', form)) {
+      const n = i.value.trim() === '' ? 0 : readAmount(i.value);
+      if (!Number.isInteger(n) || n > 99_999) return { problem: 'تعداد را با عدد کامل بنویسید.', at: i };
+      if (n) out.push({ slug, kind: 'pack', pack: +i.dataset.n, n });
+    }
+    if (big.value.trim()) {
+      const n = readAmount(big.value), g = Math.round(n * UNIT[form.unit.value] / 10) * 10;
+      if (Number.isNaN(n)) return { problem: 'وزن را با عدد بنویسید، مثلا ۷۵ یا ۲٫۵.', at: big };
+      if (g && g < MIN_WEIGHT) return { problem: `کمترین وزن سفارش ${weight(MIN_WEIGHT)} است. برای مقدار کمتر، بسته کوچک انتخاب کنید.`, at: big };
+      if (g > 1e9) return { problem: 'این وزن بیشتر از حد سفارش آنلاین است.', at: big };
+      if (g) out.push({ slug, kind: 'weight', g });
+    }
+    return { out };
+  };
+  const draw = () => {
+    const { out, problem, at } = read();
+    for (const i of $$('input:not([type=radio])', form)) i.setAttribute('aria-invalid', i === at);
+    for (const li of $$('[data-pack]', form)) li.classList.toggle('on', !!out?.some(l => l.pack === +li.dataset.pack));
+    big.closest('li').classList.toggle('on', !!out?.some(l => l.kind === 'weight'));
+    const q = out?.length ? quote(out) : null;
+    const short = q && shortage(out.reduce(addLine, lines), slug);
+    $('[data-total]', form).textContent = q ? toman(q.total) : 'انتخاب بسته و تعداد';
+    $('[data-sum]', form).textContent = q ? `مجموع ${weight(q.grams)}` : '';
+    button.disabled = !q || !!short;
+    const g = q?.lines.filter(l => isWeightPriced(l.line)).reduce((s, l) => s + l.grams, 0) ?? 0;
+    for (const t of $$('[data-tier]', form.closest('[data-product]') ?? form)) t.classList.toggle('on', g > 0 && t.dataset.tier === tierOf(g));
+    msg.className = 'msg'; msg.textContent = '';
+    if (problem || short) { msg.classList.add('bad'); msg.textContent = problem ?? short; }
+    else if (out.length === 1 && out[0].kind === 'weight') {
+      const b = betterStep(product, out[0].g);
+      if (b && !shortage(addLine(lines, { ...out[0], g: b.grams }), slug)) {
+        msg.classList.add('good');
+        msg.innerHTML = `<span>${weight(b.grams)} ${b.saves ? `${toman(b.saves)} ارزان‌تر از این مقدار است` : 'هم همین قیمت است'}.</span> <button type="button" data-set="${b.grams}">${weight(b.grams)} می‌خواهم</button>`;
+      } else if (loadText(q.lines[0].load) !== describe(out[0])) { msg.classList.add('info'); msg.textContent = `بار شما: ${loadText(q.lines[0].load)}`; }
+    }
+    return !problem && !short && out.length ? out : null;
+  };
+  form.addEventListener('input', draw);
+  form.addEventListener('focusin', e => { if (e.target.matches('[data-n]')) e.target.select(); });
+  form.addEventListener('focusout', e => { if (e.target.matches('[data-n]') && !e.target.value.trim()) e.target.value = num(0); });
+  form.addEventListener('click', e => {
+    const s = e.target.closest('[data-step]'), set = e.target.closest('[data-set]');
+    if (s) { const i = $('input', s.parentElement); i.value = num(Math.max(0, (Math.floor(readAmount(i.value)) || 0) + +s.dataset.step)); draw(); }
+    if (set) { big.value = num(+set.dataset.set / 1000); form.unit.value = 'kg'; draw(); }
+  });
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const out = draw();
+    if (!out) return;
+    setLines(out.reduce(addLine, lines));
+    toast(out.length === 1 ? `${describe(out[0])} ${product.name} به سبد اضافه شد.` : `${num(out.length)} نوع بسته ${product.name} به سبد اضافه شد.`);
+    for (const i of $$('[data-n]', form)) i.value = num(0);
+    big.value = ''; draw(); onAdd?.();
+  });
+  draw();
 }
 
-/** Message under an amount: an error, a shortage, or a cheaper next step. */
-function advise(el, line, problem) {
-  el.className = 'msg'; el.textContent = '';
-  if (problem) { el.classList.add('bad'); el.textContent = problem; return; }
-  if (line.kind !== 'weight') return;
-  const b = betterStep(bySlug[line.slug], line.g);
-  if (!b || b.grams > room(line)) return;
-  el.classList.add('good');
-  el.innerHTML = `<span>${weight(b.grams)} ${b.saves ? `${toman(b.saves)} ارزان‌تر از این مقدار است` : 'هم همین قیمت است'}.</span> <button type="button" data-set="${b.grams}">${weight(b.grams)} می‌خواهم</button>`;
+function openSheet(slug) {
+  const d = $('[data-sheetbox]'), p = bySlug[slug];
+  d.innerHTML = `<div class="shead ${p.tone}"><img src="${shot(ctx, slug, 'sack')}" alt=""><div><h2 id="sheet-t" tabindex="-1">${p.name}</h2><p>${p.use}</p><a href="${link(productRoute(slug))}">عکس‌ها و جزئیات</a></div><button class="tool" type="button" data-close aria-label="بستن">${ic('x')}</button></div>${orderBox(ctx, p)}`;
+  order($('form', d), () => d.close());
+  d.showModal();
+  $('h2', d).focus();
+}
+
+/* ---------- product search ---------- */
+function finder(el, onPick) {
+  const input = $('input', el), listbox = $('ul', el);
+  let found = [], at = -1;
+  const close = () => { listbox.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); at = -1; };
+  const mark = i => {
+    const all = $$('[role=option]', listbox);
+    at = (i + all.length) % all.length;
+    all.forEach((o, k) => o.setAttribute('aria-selected', k === at));
+    all[at].scrollIntoView({ block: 'nearest' }); input.setAttribute('aria-activedescendant', all[at].id);
+  };
+  const all = () => { session.set(FIND, input.value.trim()); close(); $('[data-findbox]').close(); if (html.dataset.page === 'products') { ctx.preview ? dispatchEvent(new Event('hashchange')) : location.assign(link('products')); if (!ctx.preview) location.reload(); } else visit('products'); };
+  const draw = () => {
+    found = search(products, input.value); const shown = found.slice(0, 5), more = input.value.trim() && found.length > 5;
+    listbox.innerHTML = shown.map((p, i) => `<li role="option" id="${input.id}-${i}" aria-selected="false" data-slug="${p.slug}"><img src="${shot(ctx, p.slug, 'sack', true)}" width="150" height="200" alt=""><span><b>${p.name}</b><small>${p.use}</small></span><em>هر کیلو ${toman(p.perKg.bag)}</em></li>`).join('')
+      + (more ? `<li role="option" class="all" id="${input.id}-all" aria-selected="false" data-all>دیدن هر ${num(found.length)} نتیجه ${ic('arrow-left')}</li>` : '')
+      + (shown.length ? '' : '<li class="no">محصولی با این نام پیدا نشد. نام پرنده را امتحان کنید.</li>');
+    listbox.hidden = false; at = -1; input.setAttribute('aria-expanded', 'true');
+  };
+  const pick = o => { if (o.dataset.slug) { close(); input.value = ''; onPick(o.dataset.slug); } else all(); };
+  input.addEventListener('input', draw);
+  input.addEventListener('focus', draw);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !listbox.hidden) { e.preventDefault(); e.stopPropagation(); close(); return; }
+    const options = $$('[role=option]', listbox);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (listbox.hidden) draw(); else if (options.length) mark(at < 0 && e.key === 'ArrowUp' ? -1 : at + (e.key === 'ArrowDown' ? 1 : -1)); }
+    if (e.key === 'Enter') { e.preventDefault(); if (at >= 0) pick(options[at]); else if (found.length === 1) pick(options[0]); else if (input.value.trim() && found.length) all(); }
+  });
+  listbox.addEventListener('pointerdown', e => e.preventDefault());
+  listbox.addEventListener('click', e => { const o = e.target.closest('[role=option]'); if (o) pick(o); });
+  input.addEventListener('blur', close);
+  return { draw };
 }
 
 /* ---------- pages ---------- */
-function quick(root) {
-  const form = $('[data-quick]', root), amount = $('#q-amount', form), msg = $('[data-q-msg]', form);
-  const read = () => {
-    const r = readWeight(amount), line = r.g && { slug: form.slug.value, kind: 'weight', g: r.g };
-    return { line, problem: r.error ?? (r.g > room(line) ? shortage(line) : '') };
-  };
-  const draw = () => {
-    const { line, problem } = read();
-    const l = line && quote([line]).lines[0];
-    $('[data-q-total]', form).textContent = l ? toman(l.total) : '';
-    $('[data-q-kg]', form).textContent = l ? `هر کیلو ${toman(l.perKg)}` : '';
-    amount.setAttribute('aria-invalid', !!problem);
-    advise(msg, line, problem);
-    return !problem && line;
-  };
-  form.addEventListener('input', draw);
-  form.addEventListener('click', e => { const b = e.target.closest('[data-set]'); if (b) { writeWeight(amount, +b.dataset.set); draw(); amount.focus({ preventScroll: true }); } });
-  form.addEventListener('submit', e => { e.preventDefault(); const line = draw(); if (line) { add(line); draw(); } else amount.focus(); });
-  draw();
-}
-
-function plp(root, sub) {
-  const grid = $('[data-grid]', root), cards = $$('.card', grid), find = $('#find', root), sort = $('#sort', root);
-  const names = $$('[data-filter]', root).map(b => b.dataset.filter);
-  let filter = names.includes(sub) ? sub : 'all';
-  const plain = s => s.replace(/[\u200c\s]+/g, ' ').replace(/ي/g, 'ی').replace(/ك/g, 'ک').trim();
-  const draw = () => {
-    const words = plain(find.value).split(' ').filter(Boolean);
-    let n = 0;
-    for (const c of cards) {
-      const p = bySlug[c.dataset.slug], text = plain(`${p.name} ${p.use}`);
-      c.hidden = !((filter === 'all' || p.tags.includes(filter)) && words.every(w => text.includes(w)));
-      n += !c.hidden;
-    }
-    const by = { up: 1, down: -1 }[sort.value];
-    const at = c => products.findIndex(p => p.slug === c.dataset.slug);
-    grid.append(...[...cards].sort((a, b) => by ? by * (bySlug[a.dataset.slug].perKg.bag - bySlug[b.dataset.slug].perKg.bag) : at(a) - at(b)), $('[data-tile]', grid));
-    grid.hidden = !n;
-    for (const b of $$('[data-filter]', root)) b.setAttribute('aria-pressed', b.dataset.filter === filter);
-    $('[data-count]', root).textContent = n ? `${num(n)} محصول` : '';
-    $('[data-none]', root).hidden = n > 0;
-  };
+function home(root) {
+  const el = $('[data-finder]', root);
+  finder(el, openSheet);
   root.addEventListener('click', e => {
-    const f = e.target.closest('[data-filter]'), a = e.target.closest('[data-add-bag]');
-    if (f) { filter = f.dataset.filter; if (!ctx.preview) history.replaceState(null, '', filter === 'all' ? location.pathname : `#${filter}`); draw(); }
-    if (e.target.closest('[data-reset]')) { filter = 'all'; find.value = ''; draw(); }
-    if (a) add({ slug: a.dataset.addBag, kind: 'pack', pack: BAG, n: 1 });
+    const h = e.target.closest('[data-hint]');
+    if (h) { const i = $('input', el); i.value = h.dataset.hint; i.focus(); i.dispatchEvent(new Event('input')); }
   });
-  find.addEventListener('input', draw); sort.addEventListener('change', draw);
-  draw();
 }
 
-function loadView(load, slug) {
-  const units = [...load.bags.map(b => [b.w, b.n, b.w < BAG ? 'light' : '']), ...(load.packs ? [[load.packs.w, load.packs.n, 'pack']] : [])];
-  const count = units.reduce((s, [, n]) => s + n, 0);
-  const marks = count <= 40 ? units.map(([, n, c]) => `<i class="${c}"></i>`.repeat(n)).join('') : units.map(([, n, c]) => `<span><i class="${c}"></i>${num(n)} ×</span>`).join('');
-  return `<div class="marks ${slug}" aria-hidden="true">${marks}${load.loose ? '<i class="fill"></i>' : ''}</div><p><b>بار شما:</b> ${loadText(load)}</p>`;
-}
-
-function pdp(root) {
-  const slug = $('[data-product]', root).dataset.product, form = $('[data-buy]', root);
-  const amount = $('#p-amount', form), count = $('#p-count', form), msg = $('[data-msg]', form);
-  const read = () => {
-    if (form.mode.value === 'weight') {
-      const r = readWeight(amount);
-      return r.error ? { problem: r.error } : { line: { slug, kind: 'weight', g: r.g } };
-    }
-    const n = readAmount(count.value);
-    if (!Number.isInteger(n) || n < 1) return { problem: 'تعداد را با عدد کامل بنویسید.' };
-    return { line: { slug, kind: 'pack', pack: +form.pack.value, n } };
-  };
+const PAGE = 12;
+function plp(root, sub) {
+  const grid = $('[data-grid]', root), form = $('[data-facets]', root), find = $('#find', root), sort = $('#sort', root), more = $('[data-more]', root);
+  const cards = new Map($$('.card', grid).map(c => [c.dataset.slug, c]));
+  const labels = Object.fromEntries([...Object.entries(birds).map(([k, b]) => [k, b.name]), ...Object.entries(kinds), ...Object.entries(sizes).map(([k, s]) => [k, s[0]])]);
+  let shown = PAGE;
+  find.value = session.get(FIND) ?? ''; session.set(FIND, '');
+  const first = sub && $(`[value="${CSS.escape(sub)}"]`, form);
+  if (first) first.checked = true;
   const draw = () => {
-    for (const m of $$('[data-mode]', form)) m.hidden = m.dataset.mode !== form.mode.value;
-    let { line, problem } = read();
-    if (line) {
-      const asked = !isWeightPriced(line) ? line.n : line.kind === 'weight' ? line.g : line.pack * line.n;
-      if (asked > room(line)) problem = shortage(line);
-    }
-    const l = line && quote([line]).lines[0];
-    $('[data-total]', form).textContent = l ? toman(l.total) : '';
-    $('[data-per]', form).textContent = l ? `${weight(l.grams)}، هر کیلو ${toman(l.perKg)}` : '';
-    $('[data-load]', form).innerHTML = l && !problem && isWeightPriced(line) ? loadView(l.load, slug) : '';
-    for (const t of $$('[data-tier]', root)) t.classList.toggle('on', !!l && isWeightPriced(line) && t.dataset.tier === tierOf(l.grams));
-    for (const i of [amount, count]) i.setAttribute('aria-invalid', !!problem);
-    advise(msg, line, problem);
-    return !problem && line;
+    const on = name => $$(`[name=${name}]:checked`, form).map(i => i.value), b = on('bird'), k = on('kind'), z = on('size');
+    let hits = search(products, find.value).filter(p => (!b.length || b.some(x => p.birds.includes(x))) && (!k.length || k.includes(p.kind)) && (!z.length || p.packs.some(x => z.some(s => sizes[s][1](x.g)))));
+    if (sort.value) hits = [...hits].sort((x, y) => (sort.value === 'up' ? 1 : -1) * (x.perKg.bag - y.perKg.bag));
+    const view = hits.slice(0, shown);
+    for (const c of cards.values()) c.hidden = true;
+    for (const p of view) cards.get(p.slug).hidden = false;
+    grid.append(...view.map(p => cards.get(p.slug)));
+    const all = [...b, ...k, ...z];
+    $('[data-count]', root).textContent = hits.length ? `${num(hits.length)} محصول` : '';
+    $('[data-active]', root).innerHTML = all.map(v => `<button type="button" data-off="${v}" aria-label="حذف فیلتر ${labels[v]}">${labels[v]}${ic('x')}</button>`).join('');
+    const n = $('[data-filter-count]', root); n.textContent = num(all.length); n.hidden = !all.length;
+    more.hidden = hits.length <= shown;
+    $('[data-none]', root).hidden = hits.length > 0; grid.hidden = !hits.length;
   };
-  form.addEventListener('input', draw);
-  form.addEventListener('click', e => {
-    const s = e.target.closest('[data-step]'), g = e.target.closest('[data-g],[data-set]');
-    if (s) { count.value = num(Math.max(1, (Math.floor(readAmount(count.value)) || 0) + +s.dataset.step)); draw(); }
-    if (g) { writeWeight(amount, +(g.dataset.g ?? g.dataset.set)); draw(); }
+  const fresh = () => { shown = PAGE; draw(); };
+  const drawer = open => { form.classList.toggle('open', open); document.body.classList.toggle('locked', open); };
+  root.addEventListener('click', e => {
+    const off = e.target.closest('[data-off]');
+    if (off) { $(`[value="${off.dataset.off}"]`, form).checked = false; fresh(); }
+    if (e.target.closest('[data-reset]')) { form.reset(); find.value = ''; fresh(); }
+    if (e.target.closest('[data-filters]')) drawer(!form.classList.contains('open'));
+    if (e.target.closest('[data-more]')) { shown += PAGE; draw(); }
   });
-  form.addEventListener('submit', e => { e.preventDefault(); const line = draw(); if (line) { add(line); draw(); } else (form.mode.value === 'weight' ? amount : count).focus(); });
+  form.addEventListener('change', fresh); form.addEventListener('submit', e => e.preventDefault());
+  find.addEventListener('input', fresh); sort.addEventListener('change', draw);
   draw();
 }
 
-const totals = q => `<dl class="tot"><div><dt>وزن کل</dt><dd>${weight(q.grams)}</dd></div><div><dt>هزینهٔ ارسال</dt><dd>جدا از این مبلغ</dd></div><div class="big"><dt>مبلغ کالا</dt><dd>${toman(q.total)}</dd></div></dl>`;
+function gallery(el) {
+  const rail = $('[data-rail]', el), pics = $$('figure', rail), thumbs = $$('[data-thumb]', el);
+  const at = () => Math.round(Math.abs(rail.scrollLeft) / rail.clientWidth);
+  const go = i => rail.scrollTo({ left: -((i + pics.length) % pics.length) * rail.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' });
+  const sync = () => thumbs.forEach((t, k) => t.toggleAttribute('aria-current', k === at()));
+  rail.addEventListener('scroll', sync, { passive: true });
+  rail.addEventListener('keydown', e => { const d = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (d) { e.preventDefault(); go(at() + d); } });
+  el.addEventListener('click', e => {
+    const t = e.target.closest('[data-thumb]'), a = e.target.closest('[data-go]');
+    if (t) go(+t.dataset.thumb);
+    if (a) go(at() + +a.dataset.go);
+  });
+}
+
+const totals = q => `<dl class="tot"><div><dt>وزن کل</dt><dd>${weight(q.grams)}</dd></div><div><dt>هزینه ارسال</dt><dd>جدا از این مبلغ</dd></div><div class="big"><dt>مبلغ کالا</dt><dd>${toman(q.total)}</dd></div></dl>`;
+const emptyCart = `<div class="empty"><h2>سبد شما خالی است</h2><p>محصول را با نام خودش یا نام پرنده پیدا کنید.</p><a class="btn y" href="${link('products')}">دیدن محصولات</a></div>`;
 
 function cartPage(root) {
-  const box = $('[data-cart]', root);
+  const el = $('[data-cart]', root);
   const draw = () => {
+    if (!lines.length) { el.innerHTML = emptyCart; return; }
     const q = quote();
-    if (!lines.length) {
-      box.innerHTML = `<div class="empty"><h2>سبد شما خالی است</h2><p>از یک بستهٔ کوچک تا یک بار کامل، از همین‌جا شروع کنید.</p><a class="btn y" href="${link('products')}">دیدن محصولات</a></div>`;
-      return;
-    }
-    box.innerHTML = `<div class="cols"><ul class="lines">${q.lines.map(l => `<li data-key="${l.key}">
-      <a class="pic ${l.product.tone}" href="${link(productRoute(l.product.slug))}" tabindex="-1" aria-hidden="true">${pic(l.product.slug)}</a>
-      <div class="what"><h2><a href="${link(productRoute(l.product.slug))}">${l.product.name}</a></h2><p>${l.line.kind === 'weight' ? 'سفارش وزنی' : packName(l.line.pack)}، هر کیلو ${toman(l.perKg)}</p>
-        ${mix(l, 'p')}
+    el.innerHTML = `<div class="cols"><ul class="lines">${q.lines.map(l => `<li data-key="${l.key}">
+      <a class="pic ${l.product.tone}" href="${link(productRoute(l.product.slug))}" tabindex="-1" aria-hidden="true">${pic(l.line)}</a>
+      <div class="what"><h2><a href="${link(productRoute(l.product.slug))}">${l.product.name}</a></h2><p>${l.line.kind === 'weight' ? 'سفارش به وزن' : packName(l.line.pack)}، هر کیلو ${toman(l.perKg)}</p>${mix(l, 'p')}
         ${l.load.short ? `<p class="msg bad">موجودی کافی نیست. ${isWeightPriced(l.line) ? weight(l.load.short) : packCount(l.line.pack, l.load.short / l.line.pack)} کم کنید.</p>` : ''}</div>
-      <div class="step"><button type="button" data-d="1" aria-label="بیشتر">${ic('plus')}</button><output>${l.line.kind === 'weight' ? weight(l.line.g) : num(l.line.n)}</output><button type="button" data-d="-1" aria-label="کمتر">${ic('minus')}</button></div>
+      ${l.line.kind === 'weight' ? `<div class="step"><button type="button" data-step="1" aria-label="بیشتر">${ic('plus')}</button><output>${weight(l.line.g)}</output><button type="button" data-step="-1" aria-label="کمتر">${ic('minus')}</button></div>` : step('data-count', l.line.n, `تعداد ${l.product.name}`)}
       <strong>${toman(l.total)}</strong>
       <button class="del" type="button" data-del aria-label="حذف ${l.product.name}">${ic('trash-2')}</button></li>`).join('')}</ul>
-      <aside class="sum"><h2>خلاصهٔ سفارش</h2>${totals(q)}${q.ok ? `<a class="btn y wide" href="${link('checkout')}">ادامهٔ خرید ${ic('arrow-left')}</a>` : '<p class="msg bad">برای ادامه، مقدارهای ناموجود را کم کنید.</p>'}<a class="more" href="${link('products')}">افزودن محصول دیگر</a></aside></div>`;
+      <aside class="sum"><h2>خلاصه سفارش</h2>${totals(q)}${q.ok ? `<a class="btn y wide" href="${link('checkout')}">ادامه خرید ${ic('arrow-left')}</a><p class="fine">${ic('lock-keyhole')}با ادامه خرید، موجودی ۱۵ دقیقه برای شما نگه داشته می‌شود.</p>` : '<p class="msg bad">برای ادامه، مقدارهای ناموجود را کم کنید.</p>'}<a class="more" href="${link('products')}">افزودن محصول دیگر</a></aside></div>`;
   };
   // One press on a weight line moves it by a step that suits its size.
-  const stepOf = g => g >= 1e6 ? 100_000 : g >= 50_000 ? 10_000 : g >= 5_000 ? 1_000 : g >= 1_000 ? 500 : 100;
-  box.addEventListener('click', e => {
-    const li = e.target.closest('[data-key]'), d = +(e.target.closest('[data-d]')?.dataset.d ?? 0), del = e.target.closest('[data-del]');
-    if (!li || (!d && !del)) return;
-    const key = li.dataset.key, line = lines.find(l => lineKey(l) === key);
-    let next = null;
-    if (!del) {
-      if (line.kind === 'weight') { const s = stepOf(d < 0 ? line.g - 1 : line.g); next = { ...line, g: Math.max(MIN_WEIGHT, line.g + d * s) }; }
-      else next = line.n + d < 1 ? line : { ...line, n: line.n + d };
-      if (d > 0 && quote(lines.map(l => l === line ? next : l)).lines.some(l => l.line.slug === line.slug && l.load.short)) { toast(shortage(line), false); return; }
-    }
-    setLines(next ? lines.map(l => l === line ? next : l) : lines.filter(l => l !== line));
+  const stepOf = g => g >= 1e6 ? 100_000 : g >= 50_000 ? 10_000 : g >= 5_000 ? 1_000 : 500;
+  const change = (li, make, focus) => {
+    const key = li.dataset.key, line = lines.find(l => lineKey(l) === key), next = make(line);
+    const list = next ? lines.map(l => l === line ? next : l) : lines.filter(l => l !== line);
+    const more = next && (next.g ?? next.n) > (line.g ?? line.n), short = more && shortage(list, line.slug);
+    if (short) toast(short, false); else setLines(list);
     draw();
-    ($(`[data-key="${key}"] [data-d="${d}"]`, box) ?? $('a.btn', box))?.focus({ preventScroll: true });
+    ($(`[data-key="${key}"] ${focus}`, el) ?? $('a.btn', el))?.focus({ preventScroll: true });
+  };
+  el.addEventListener('click', e => {
+    const li = e.target.closest('[data-key]'), d = +(e.target.closest('[data-step]')?.dataset.step ?? 0);
+    if (li && e.target.closest('[data-del]')) change(li, () => null, '.none');
+    else if (li && d) change(li, l => l.kind === 'weight' ? { ...l, g: Math.max(MIN_WEIGHT, l.g + d * stepOf(d < 0 ? l.g - 1 : l.g)) } : { ...l, n: Math.max(1, l.n + d) }, `[data-step="${d}"]`);
+  });
+  el.addEventListener('change', e => {
+    if (!e.target.matches('[data-count]')) return;
+    const n = readAmount(e.target.value);
+    change(e.target.closest('[data-key]'), l => Number.isInteger(n) && n > 0 && n < 1e5 ? { ...l, n } : l, '[data-count]');
   });
   draw();
+}
+
+/* ---------- the 15-minute hold ---------- */
+let ticking;
+function countdown(root, onEnd) {
+  clearInterval(ticking);
+  const tick = () => {
+    if (!root.isConnected) return clearInterval(ticking);
+    const h = holds.mine(), left = h ? h.until - Date.now() : 0;
+    for (const t of $$('[data-clock]', root)) t.textContent = clock(left);
+    for (const b of $$('[data-hold-bar]', root)) b.style.width = `${left / HOLD_MS * 100}%`;
+    for (const x of $$('[data-hold]', root)) { x.hidden = !h; x.classList.toggle('soon', left < 120_000); }
+    if (!h) { clearInterval(ticking); onEnd(); }
+  };
+  ticking = setInterval(tick, 1000); tick();
+}
+const expired = title => `<div class="empty late">${ic('clock')}<h2>${title}</h2><p>موجودی آزاد شد. سبد شما سر جایش است و می‌توانید دوباره آن را نگه دارید.</p><div class="acts"><button class="btn y" type="button" data-again>رزرو دوباره</button><a class="btn g" href="${link('cart')}">دیدن سبد</a></div></div>`;
+function again(el) {
+  $('[data-again]', el).onclick = () => { if (quote().ok) { holds.take(lines); if (html.dataset.page === 'checkout') location.reload(); else visit('checkout'); } else visit('cart'); };
 }
 
 const rules = {
   name: v => v.trim().length >= 3 || 'نام و نام خانوادگی را بنویسید.',
-  mobile: v => /^(?:\+98|0098|0)?9\d{9}$/.test(latin(v).replace(/[\s-]/g, '')) || 'شمارهٔ موبایل را کامل بنویسید، مثل ۰۹۱۲۱۲۳۴۵۶۷.',
+  mobile: v => /^(?:\+98|0098|0)?9\d{9}$/.test(latin(v).replace(/[\s-]/g, '')) || 'شماره موبایل را کامل بنویسید، مثل ۰۹۱۲۱۲۳۴۵۶۷.',
   province: v => !!v || 'استان را انتخاب کنید.',
   city: v => v.trim().length >= 2 || 'نام شهر را بنویسید.',
   address: v => v.trim().length >= 8 || 'نشانی را کامل‌تر بنویسید.',
@@ -239,17 +295,20 @@ const rules = {
 const shipNames = { freight: 'باربری، کرایه در مقصد', city: 'ارسال شهری', pickup: 'تحویل از انبار' };
 
 function checkoutPage(root) {
-  const box = $('[data-checkout]', root), form = $('[data-order]', root), gate = $('[data-gate]', root);
-  if (!lines.length) {
-    box.innerHTML = `<h1>تکمیل خرید</h1><div class="empty"><h2>سبد شما خالی است</h2><p>اول محصولی انتخاب کنید.</p><a class="btn y" href="${link('products')}">دیدن محصولات</a></div>`;
-    return;
-  }
+  const el = $('[data-checkout]', root), form = $('[data-order]', root), gate = $('[data-gate]', root);
+  if (!lines.length) { el.innerHTML = `<h1>تکمیل خرید</h1>${emptyCart}`; return; }
   const q = quote();
-  $('[data-summary]', root).innerHTML = `<h2>سفارش شما</h2><ul>${q.lines.map(l => `<li>${pic(l.product.slug)}<div><b>${l.product.name}</b><span>${describe(l.line)}</span>${mix(l, 'span')}</div><strong>${toman(l.total)}</strong></li>`).join('')}</ul>${totals(q)}<a class="more" href="${link('cart')}">ویرایش سبد</a>`;
-  $('[data-pay]', root).textContent = toman(q.total);
-  if (!q.ok) { $('[data-form-msg]', root).textContent = 'موجودی بعضی کالاها کافی نیست. سبد را ویرایش کنید.'; $('[type=submit]', form).disabled = true; }
+  if (!q.ok) { el.innerHTML = `<h1>تکمیل خرید</h1><div class="empty"><h2>موجودی کافی نیست</h2><p>${shortage(lines)}</p><a class="btn y" href="${link('cart')}">ویرایش سبد</a></div>`; return; }
+  const late = session.get('pb.late.v1');
+  const timeUp = () => { if (gate.open) gate.close('late'); session.set('pb.late.v1', true); el.innerHTML = `<h1>تکمیل خرید</h1>${expired('۱۵ دقیقه تمام شد')}`; again(el); scrollTo(0, 0); };
+  if (late && !holds.mine()) { timeUp(); session.set('pb.late.v1', false); return; }
+  holds.take(lines); session.set('pb.late.v1', false);
+  countdown(root, timeUp);
 
-  const draft = load(DRAFT, 'sessionStorage') ?? {};
+  $('[data-summary]', root).innerHTML = `<h2>سفارش شما</h2><ul>${q.lines.map(l => `<li>${pic(l.line)}<div><b>${l.product.name}</b><span>${describe(l.line)}</span>${mix(l, 'span')}</div><strong>${toman(l.total)}</strong></li>`).join('')}</ul>${totals(q)}<a class="more" href="${link('cart')}">ویرایش سبد</a>`;
+  $('[data-pay]', root).textContent = toman(q.total);
+
+  const draft = session.get(DRAFT) ?? {};
   for (const [k, v] of Object.entries(draft)) if (form.elements[k] && typeof v === 'string') form.elements[k].value = v;
   const ship = () => { $('[data-address]', form).hidden = form.ship.value === 'pickup'; };
   const active = () => Object.keys(rules).filter(k => form.ship.value !== 'pickup' || k === 'name' || k === 'mobile');
@@ -260,7 +319,7 @@ function checkoutPage(root) {
   };
   ship();
   form.addEventListener('input', e => {
-    save(DRAFT, Object.fromEntries(new FormData(form)), 'sessionStorage');
+    session.set(DRAFT, Object.fromEntries(new FormData(form)));
     if (e.target.name === 'ship') ship();
     if (e.target.getAttribute('aria-invalid') === 'true') check(e.target.name);
   });
@@ -273,58 +332,98 @@ function checkoutPage(root) {
     $('[data-gate-total]', gate).textContent = toman(q.total);
     gate.showModal();
   });
+
+  const code = () => session.get(TRY)?.code ?? `PB-${String(Date.now()).slice(-6)}`;
   $('[data-cancel]', gate).onclick = () => gate.close();
-  gate.addEventListener('close', () => { if (gate.returnValue !== 'paid') $('[data-form-msg]', form).textContent = 'پرداخت انجام نشد. سبد شما سر جایش است.'; });
-  $('[data-paid]', gate).onclick = () => {
-    gate.close('paid');
-    const code = `PB-${String(Date.now()).slice(-6)}`, pickup = form.ship.value === 'pickup';
-    box.innerHTML = `<div class="done"><div class="tick">${ic('check')}</div><h1 tabindex="-1">سفارش آزمایشی ثبت شد</h1><p>شمارهٔ سفارش <b dir="ltr">${code}</b></p>
-      <ul>${q.lines.map(l => `<li>${pic(l.product.slug)}<div><b>${l.product.name}، ${describe(l.line)}</b>${mix(l, 'span')}</div><strong>${toman(l.total)}</strong></li>`).join('')}</ul>
-      <dl class="tot"><div><dt>گیرنده</dt><dd>${esc(form.elements.name.value.trim())}</dd></div><div><dt>تحویل</dt><dd>${shipNames[form.ship.value]}${pickup ? '' : `، ${esc(form.elements.city.value.trim())}`}</dd></div><div><dt>وزن کل</dt><dd>${weight(q.grams)}</dd></div><div class="big"><dt>پرداخت آزمایشی</dt><dd>${toman(q.total)}</dd></div></dl>
-      <a class="btn y" href="${link('home')}">بازگشت به فروشگاه</a></div>`;
-    setLines([]);
-    save(DRAFT, {}, 'sessionStorage');
-    scrollTo(0, 0); $('h1', box).focus({ preventScroll: true });
+  gate.addEventListener('close', () => { if (!gate.returnValue) $('[data-form-msg]', form).textContent = 'پرداخت انجام نشد. موجودی هنوز برای شما نگه داشته شده است.'; });
+  $('[data-pay-late]', gate).onclick = () => { holds.expire(); countdown(root, timeUp); };
+  $('[data-pay-fail]', gate).onclick = () => { session.set(TRY, { code: code(), at: Date.now(), total: q.total }); gate.close('fail'); visit('failed'); };
+  $('[data-pay-ok]', gate).onclick = () => {
+    if (!holds.mine()) return timeUp();
+    const id = code(), v = k => form.elements[k].value.trim(), pickup = form.ship.value === 'pickup';
+    const saved = { code: id, at: Date.now(), name: v('name'), mobile: latin(v('mobile')), ship: form.ship.value, address: pickup ? '' : [v('province'), v('city'), v('address')].join('، '), postal: pickup ? '' : latin(v('postal')), lines, rows: q.lines.map(l => ({ name: l.product.name, what: describe(l.line), mix: loadText(l.load), grams: l.grams, perKg: l.perKg, total: l.total })), grams: q.grams, total: q.total };
+    local.set(ORDERS, [saved, ...(local.get(ORDERS) ?? [])].slice(0, 20));
+    holds.sell(lines); clearInterval(ticking);
+    lines = []; local.set(CART, []); session.set(DRAFT, {}); session.set(TRY, null); badge();
+    gate.close('ok'); visit('invoice', id);
   };
+}
+
+function failedPage(root) {
+  const el = $('[data-failed]', root), t = session.get(TRY), out = $('.box', el);
+  if (!t || !lines.length) { out.innerHTML = `<h1>پرداخت ناموفقی ثبت نشده است</h1><a class="btn y" href="${link('products')}">دیدن محصولات</a>`; return; }
+  out.innerHTML = `<div class="sign bad">${ic('x')}</div><h1>پرداخت انجام نشد</h1><p>بانک پرداخت را تایید نکرد. سفارش ثبت نشده و سبد شما سر جایش است.</p>
+    <dl class="tot"><div><dt>شماره پیگیری</dt><dd dir="ltr">${t.code}</dd></div><div><dt>زمان</dt><dd>${when(t.at)}</dd></div><div class="big"><dt>مبلغ</dt><dd>${toman(t.total)}</dd></div></dl>
+    <p class="fine">اگر مبلغی از حساب شما کم شده، بانک معمولا تا ۷۲ ساعت آن را به همان کارت برمی‌گرداند.</p>
+    <div class="acts"><a class="btn y" href="${link('checkout')}">پرداخت دوباره</a><a class="btn g" href="${link('cart')}">ویرایش سبد</a></div>`;
+  countdown(root, () => { out.innerHTML = expired('پرداخت انجام نشد و زمان رزرو تمام شد'); again(out); });
+}
+
+function invoicePage(root, sub) {
+  const el = $('[data-invoice]', root), all = local.get(ORDERS) ?? [], o = sub ? all.find(x => x.code === sub) : all[0];
+  if (!o) { el.innerHTML = `<div class="box"><h1>فاکتوری پیدا نشد</h1><p>فاکتور فقط در همان مرورگری دیده می‌شود که خرید در آن انجام شده است.</p><a class="btn y" href="${link('products')}">دیدن محصولات</a></div>`; return; }
+  el.innerHTML = `<div class="paid"><div class="sign">${ic('check')}</div><div><h1>پرداخت آزمایشی انجام شد</h1><p>سفارش ${esc(o.name)} ثبت شد.</p></div>${ctx.preview ? '' : `<button class="btn w" type="button" data-print>${ic('printer')}چاپ یا ذخیره PDF</button>`}</div>
+  <article class="invoice"><header><img src="${ctx.root}assets/img/logo-horizontal-color.svg" alt="پرنده بازا" width="200" height="72"><div><h2>فاکتور فروش</h2><p>شماره <b dir="ltr">${esc(o.code)}</b></p><p>${when(o.at)}</p></div></header>
+    <dl class="who"><div><dt>خریدار</dt><dd>${esc(o.name)}</dd></div><div><dt>موبایل</dt><dd dir="ltr">${esc(o.mobile).replace(/\d/g, d => num(+d))}</dd></div><div><dt>تحویل</dt><dd>${shipNames[o.ship]}</dd></div>${o.address ? `<div class="wide"><dt>نشانی</dt><dd>${esc(o.address)}${o.postal ? `، کد پستی ${esc(o.postal).replace(/\d/g, d => num(+d))}` : ''}</dd></div>` : ''}</dl>
+    <table><thead><tr><th scope="col">ردیف</th><th scope="col">کالا</th><th scope="col">وزن</th><th scope="col">هر کیلو</th><th scope="col">مبلغ، تومان</th></tr></thead><tbody>${o.rows.map((r, i) => `<tr><td>${num(i + 1)}</td><td><b>${r.name}</b><span>${r.what}</span>${r.mix !== r.what ? `<small>${r.mix}</small>` : ''}</td><td data-l="وزن">${weight(r.grams)}</td><td data-l="هر کیلو">${num(r.perKg)}</td><td data-l="مبلغ">${num(r.total)}</td></tr>`).join('')}</tbody></table>
+    <footer><p>${words(o.total)} تومان</p><dl class="tot"><div><dt>وزن کل</dt><dd>${weight(o.grams)}</dd></div><div><dt>هزینه ارسال</dt><dd>جدا از این فاکتور</dd></div><div class="big"><dt>جمع کل</dt><dd>${toman(o.total)}</dd></div></dl></footer>
+    <p class="fine">این فاکتور آزمایشی است و ارزش مالی ندارد. مشخصات رسمی فروشنده پیش از راه‌اندازی اضافه می‌شود.</p></article>
+  <div class="acts after"><a class="btn y" href="${link('home')}">بازگشت به فروشگاه</a><button class="btn plain" type="button" data-reset-test>پاک کردن داده‌های آزمایشی</button></div>`;
+  const print = $('[data-print]', el);
+  if (print) print.onclick = () => window.print();
+  $('[data-reset-test]', el).onclick = () => { holds.reset(); local.set(ORDERS, []); visit('home'); toast('سفارش‌ها و رزروهای آزمایشی پاک شد.', false); };
 }
 
 /* ---------- start ---------- */
 function mount(name, sub) {
+  $('[data-toast]').classList.remove('on');
   const main = $('main');
-  if (name === 'home') quick(main);
+  if (name === 'home') home(main);
   else if (name === 'products') plp(main, sub);
   else if (name === 'cart') cartPage(main);
   else if (name === 'checkout') checkoutPage(main);
-  else pdp(main);
+  else if (name === 'failed') failedPage(main);
+  else if (name === 'invoice') invoicePage(main, sub);
+  else if (name.startsWith('p-')) { gallery($('[data-gallery]', main)); order($('[data-order-box]', main)); }
 }
 
+finder($('[data-findbox] [data-finder]'), slug => { $('[data-findbox]').close(); visit(productRoute(slug)); });
 document.addEventListener('click', e => {
-  const menu = $('.menu');
+  const menu = $('.menu'), sheet = e.target.closest('[data-sheet]'), d = e.target.closest('dialog');
   if (menu.open && (!menu.contains(e.target) || e.target.closest('a'))) menu.open = false;
+  if (sheet) openSheet(sheet.dataset.sheet);
+  if (e.target.closest('[data-find]')) { $('[data-findbox]').showModal(); $('#find-all').focus(); }
+  if (d && (e.target.closest('[data-close]') || e.target.closest('a') || (e.target === d && !d.matches('.gate')))) d.close();
   if (e.target.closest('.toast a')) $('[data-toast]').classList.remove('on');
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('.menu').open = false; });
-addEventListener('storage', e => { if (e.key === CART) { lines = cleanLines(load(CART), bySlug); badge(); if (html.dataset.page === 'cart') location.reload(); } });
+addEventListener('storage', e => { if (e.key === CART) { lines = cleanLines(local.get(CART), bySlug); badge(); if (html.dataset.page === 'cart') location.reload(); } });
 // Coming back with the browser's Back button can show a page kept from before the cart changed.
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
 if (ctx.preview) {
   const views = Object.fromEntries($$('template[data-view]').map(t => [t.dataset.view, t]));
+  const names = Object.keys(views).sort((a, b) => b.length - a.length);
   let first = true;
   const show = () => {
     const h = location.hash.slice(1);
     if (h === 'main') return;
-    const name = Object.keys(views).find(v => h === v || h.startsWith(`${v}-`)) ?? 'home', sub = h.slice(name.length + 1);
+    const name = names.find(v => h === v || h.startsWith(`${v}-`)) ?? 'home', sub = h.slice(name.length + 1);
     if (!first || name !== 'home') {
       const old = $('main'), now = old.cloneNode(false);
       now.append(views[name].content.cloneNode(true)); old.replaceWith(now);
       for (const a of $$('.nav a, .menu a')) a.toggleAttribute('aria-current', a.getAttribute('href') === `#${name}`);
     }
+    document.body.classList.remove('locked');
     html.dataset.page = name; mount(name, sub);
     const spot = name === 'home' && sub && document.getElementById(sub);
-    if (spot) spot.scrollIntoView(); else if (!first) scrollTo(0, 0);
+    if (spot) spot.scrollIntoView(); else if (!first) scrollTo({ top: 0, behavior: 'instant' });
     first = false;
   };
   addEventListener('hashchange', show); show();
-} else mount(html.dataset.page, location.hash.slice(1));
+} else {
+  mount(html.dataset.page, location.hash.slice(1));
+  // Links such as products/#layer or invoice/#PB-1 used while already on that page.
+  addEventListener('hashchange', () => { if (/^(products|invoice)$/.test(html.dataset.page)) location.reload(); });
+}
 badge();

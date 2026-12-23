@@ -7,7 +7,7 @@ export function weight(g) {
   if (g >= 1e6 && g % 10_000 === 0) return `${num(g / 1e6)} تن`;
   return `${num(g / 1000)} کیلو`;
 }
-export const packName = g => g >= 20_000 ? `کیسهٔ ${weight(g)}یی` : `بستهٔ ${weight(g)}ی`.replace('کیلوی', 'کیلویی');
+export const packName = g => g >= 20_000 ? `کیسه ${weight(g)}یی` : `بسته ${weight(g)}ی`.replace('کیلوی', 'کیلویی');
 export const packCount = (g, n) => `${num(n)} ${packName(g)}`;
 
 /** Persian and Arabic digits to Latin ones. */
@@ -27,3 +27,25 @@ export function loadText(load) {
   if (load.loose) parts.push(`${weight(load.loose)} ${load.bags.length ? 'برای کامل شدن وزن' : 'فله'}`);
   return parts.join('، ');
 }
+
+const ones = ['', 'یک', 'دو', 'سه', 'چهار', 'پنج', 'شش', 'هفت', 'هشت', 'نه', 'ده', 'یازده', 'دوازده', 'سیزده', 'چهارده', 'پانزده', 'شانزده', 'هفده', 'هجده', 'نوزده'];
+const tens = ['', '', 'بیست', 'سی', 'چهل', 'پنجاه', 'شصت', 'هفتاد', 'هشتاد', 'نود'];
+const hundreds = ['', 'صد', 'دویست', 'سیصد', 'چهارصد', 'پانصد', 'ششصد', 'هفتصد', 'هشتصد', 'نهصد'];
+/** A whole number in Persian words, for the invoice. */
+export function words(n) {
+  if (!n) return 'صفر';
+  const parts = [];
+  for (const [i, unit] of ['', 'هزار', 'میلیون', 'میلیارد', 'هزار میلیارد'].entries()) {
+    const c = Math.floor(n / 1000 ** i) % 1000;
+    if (!c) continue;
+    const r = c % 100;
+    const t = [hundreds[Math.floor(c / 100)], ...(r < 20 ? [ones[r]] : [tens[Math.floor(r / 10)], ones[r % 10]])].filter(Boolean).join(' و ');
+    parts.unshift(i === 1 && c === 1 ? 'هزار' : `${t} ${unit}`.trim());
+  }
+  return parts.join(' و ');
+}
+
+const day = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long', timeZone: 'Asia/Tehran' });
+const hour = new Intl.DateTimeFormat('fa-IR', { timeStyle: 'short', timeZone: 'Asia/Tehran' });
+export const when = t => `${day.format(t)}، ساعت ${hour.format(t)}`;
+export const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), two = n => String(n).padStart(2, '0'); return `${two(Math.floor(s / 60))}:${two(s % 60)}`.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]); };

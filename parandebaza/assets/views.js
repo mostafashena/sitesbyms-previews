@@ -1,0 +1,31 @@
+// Markup used both by the page generator and in the browser.
+import { BAG, birds, kinds } from './catalog.js';
+import { cost } from './engine.js';
+import { num, toman, packName } from './format.js';
+import { href, productRoute } from './routes.js';
+
+export const ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+export const shot = (c, slug, kind, small = false) => `${c.root}assets/img/p/${slug}-${kind}${small ? '-s' : ''}.webp`;
+export const packPrice = (p, k) => cost(k.g, k.perKg ?? p.perKg.bag);
+
+export const card = (c, p, lazy = true) => `<article class="card" data-slug="${p.slug}">
+  <a class="cover" href="${href(productRoute(p.slug), c)}" aria-label="${p.name}"></a>
+  <div class="pic ${p.tone}"><img class="sack" src="${shot(c, p.slug, 'sack')}" width="600" height="800" alt=""${lazy ? ' loading="lazy"' : ''}><img class="alt" src="${shot(c, p.slug, 'mac')}" width="800" height="800" alt="" loading="lazy"></div>
+  <div class="info"><h3>${p.name}</h3><p>${p.use}</p>
+    <div class="buyrow"><div><small>${packName(p.packs[0].g)}</small><b>${toman(packPrice(p, p.packs[0]))}</b></div><button class="plus" type="button" data-sheet="${p.slug}" aria-label="انتخاب بسته ${p.name}">${ic('plus')}</button></div></div>
+</article>`;
+
+export const step = (attrs, value = 0, label = 'تعداد') => `<div class="step"><button type="button" data-step="1" aria-label="بیشتر">${ic('plus')}</button><input ${attrs} inputmode="numeric" autocomplete="off" value="${num(value)}" aria-label="${label}"><button type="button" data-step="-1" aria-label="کمتر">${ic('minus')}</button></div>`;
+
+/** Every pack size of one product, each with its own count, and a free weight for large loads. */
+export const orderBox = (c, p) => `<form class="order" data-order-box="${p.slug}" novalidate>
+  <ul class="packs">${p.packs.map(k => `<li data-pack="${k.g}"><img src="${shot(c, p.slug, k.g === BAG ? 'sack' : 'pouch', true)}" width="150" height="200" alt="" style="--s:${k.g === BAG ? 1 : k.g >= 5000 ? .92 : k.g >= 1000 ? .82 : k.g >= 500 ? .7 : .58}">
+    <div><b>${packName(k.g)}</b><span>${toman(packPrice(p, k))}</span></div>${step(`data-n="${k.g}"`, 0, `تعداد ${packName(k.g)}`)}</li>`).join('')}
+    <li class="byw"><div><b>سفارش به وزن</b><span>برای بار سنگین</span></div>
+      <div class="amount"><input data-weight inputmode="decimal" autocomplete="off" placeholder="۰" aria-label="وزن دلخواه"><div class="units" role="radiogroup" aria-label="واحد">${[['kg', 'کیلو'], ['t', 'تن']].map(([v, t], i) => `<label><input type="radio" name="unit" value="${v}"${i ? '' : ' checked'}><span>${t}</span></label>`).join('')}</div></div></li></ul>
+  <p class="msg" data-msg aria-live="polite"></p>
+  <div class="bar"><div aria-live="polite"><strong data-total></strong><span data-sum></span></div><button class="btn y" type="submit">افزودن به سبد</button></div>
+</form>`;
+
+export const kindName = p => kinds[p.kind];
+export const birdNames = p => p.birds.map(b => birds[b].name).join('، ');
