@@ -3,12 +3,12 @@
 
 export const BAG = 50_000;         // declared weight of a full bag
 export const WHOLESALE = 500_000;  // wholesale price starts here
-export const MIN_WEIGHT = 1_000;   // smallest order by weight
 
 const bags = (...groups) => groups;
 const small = { 200: 480, 500: 320, 1000: 260 };
-// loose +10% and wholesale -5% of the bag price; small packs cost more per kilo
-const price = bag => ({ loose: Math.round(bag * 1.1), bag, wholesale: Math.round(bag * 0.95) });
+// Loose goods are sold in person and by phone only, so they have no price here. `loose` stock tops up light bags.
+// wholesale is 5% under the bag price; small packs cost more per kilo
+const price = bag => ({ bag, wholesale: Math.round(bag * 0.95) });
 const birdPacks = bag => [{ g: 200, perKg: Math.round(bag * 1.5) }, { g: 500, perKg: Math.round(bag * 1.3) }, { g: 1_000, perKg: Math.round(bag * 1.2) }, { g: BAG }];
 const farmPacks = bag => [{ g: 1_000, perKg: Math.round(bag * 1.24) }, { g: 5_000, perKg: Math.round(bag * 1.16) }, { g: BAG }];
 
@@ -55,9 +55,10 @@ export const products = [
     stock: { bags: bags([50_000, 210]), loose: 80_000, packs: { 1000: 100, 5000: 60 } } },
 ];
 
-// Sample delivery rates in toman: a base price that covers the first `free` kilos, then a price per kilo.
+// Freight has no fixed price: it is settled with the carrier and never part of the amount paid here.
+// City delivery is a sample rate in toman: a base price that covers the first `free` kilos, then a price per kilo.
 export const delivery = {
-  freight: { name: 'باربری', base: 90_000, free: 0, perKg: 1_500 },
+  freight: { name: 'باربری', varies: true },
   city: { name: 'ارسال شهری', base: 120_000, free: 100, perKg: 800 },
   pickup: { name: 'تحویل از انبار', base: 0, free: 0, perKg: 0 },
 };

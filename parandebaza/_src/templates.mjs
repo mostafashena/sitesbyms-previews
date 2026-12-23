@@ -106,7 +106,7 @@ export const product = (c, p) => {
   </div>
   <div class="facts"><div class="about"><h2>توضیحات</h2>${d.about.map(t => `<p>${t}</p>`).join('')}<h3>روش مصرف</h3><p>${d.use}</p><h3>نگهداری</h3><p>${d.store}</p></div>
     <aside><h2>مشخصات</h2><dl><div><dt>محتوا</dt><dd>${p.contents}</dd></div><div><dt>مناسب</dt><dd>${birdNames(p)}</dd></div><div><dt>نوع</dt><dd>${kindName(p)}</dd></div><div><dt>بسته‌ها</dt><dd>${p.packs.map(k => weight(k.g)).join('، ')}</dd></div></dl>
-    <h2>قیمت هر کیلو</h2><ol class="tiers">${[['loose', 'کمتر از ۵۰ کیلو'], ['bag', 'از ۵۰ کیلو'], ['wholesale', 'از ۵۰۰ کیلو']].map(([k, t]) => `<li data-tier="${k}"><span>${t}</span><b>${toman(p.perKg[k])}</b></li>`).join('')}</ol><p>برای کیسه و سفارش وزنی. بسته‌های کوچک قیمت خودشان را دارند.</p></aside></div>
+    <h2>قیمت هر کیلو</h2><ol class="tiers">${[['bag', 'از ۵۰ کیلو'], ['wholesale', 'از ۵۰۰ کیلو']].map(([k, t]) => `<li data-tier="${k}"><span>${t}</span><b>${toman(p.perKg[k])}</b></li>`).join('')}</ol><p>برای کیسه و سفارش وزنی. بسته‌های کوچک قیمت خودشان را دارند.</p></aside></div>
   <div class="head"><h2>محصولات نزدیک</h2></div>
   <div class="grid">${related.map(o => card(c, o)).join('')}</div>
   <div class="head second"><h2>از مجله</h2></div>
@@ -128,7 +128,7 @@ export const checkout = () => `
       ${field('name', 'نام و نام خانوادگی', 'autocomplete="name"')}
       ${field('mobile', 'شماره موبایل', 'autocomplete="tel" inputmode="tel" dir="ltr" placeholder="۰۹۱۲ ۰۰۰ ۰۰۰۰"')}</div></fieldset>
     <fieldset><legend>روش تحویل</legend><div class="opts">
-      ${[['freight', 'truck', 'باربری', 'به همه شهرها'], ['city', 'map-pin', 'ارسال شهری', 'پیک یا وانت، داخل شهر'], ['pickup', 'store', 'تحویل از انبار', 'خودتان تحویل می‌گیرید']].map(([v, i, t, d], n) => `<label><input type="radio" name="ship" value="${v}"${n ? '' : ' checked'}><span>${ic(i)}<b>${t}</b><small>${d}</small><em data-ship-price="${v}"></em></span></label>`).join('')}</div></fieldset>
+      ${[['freight', 'truck', 'باربری', 'به همه شهرها، کرایه با باربری'], ['city', 'map-pin', 'ارسال شهری', 'پیک یا وانت، داخل شهر'], ['pickup', 'store', 'تحویل از انبار', 'خودتان تحویل می‌گیرید']].map(([v, i, t, d], n) => `<label><input type="radio" name="ship" value="${v}"${n ? '' : ' checked'}><span>${ic(i)}<b>${t}</b><small>${d}</small><em data-ship-price="${v}"></em></span></label>`).join('')}</div></fieldset>
     <fieldset data-address><legend>نشانی</legend><div class="two">
       <div class="fld"><label for="province-b">استان</label><input type="hidden" name="province"><button class="pickbtn" type="button" id="province-b" aria-haspopup="dialog" aria-describedby="province-e">انتخاب استان</button><p class="err" id="province-e"></p></div>
       ${field('city', 'شهر', 'autocomplete="address-level2"')}
