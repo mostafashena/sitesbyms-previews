@@ -128,7 +128,7 @@ export const checkout = () => `
       ${field('name', 'نام و نام خانوادگی', 'autocomplete="name"')}
       ${field('mobile', 'شماره موبایل', 'autocomplete="tel" inputmode="tel" dir="ltr" placeholder="۰۹۱۲ ۰۰۰ ۰۰۰۰"')}</div></fieldset>
     <fieldset><legend>روش تحویل</legend><div class="opts">
-      ${[['freight', 'truck', 'باربری', 'به همه شهرها'], ['city', 'map-pin', 'ارسال شهری', 'پیک یا وانت، داخل شهر'], ['pickup', 'store', 'تحویل از انبار', 'خودتان تحویل می‌گیرید']].map(([v, i, t, d], n) => `<label><input type="radio" name="ship" value="${v}"${n ? '' : ' checked'}><span>${ic(i)}<b>${t}</b><small>${d}</small><em data-ship-price="${v}"></em></span></label>`).join('')}</div></fieldset>
+      ${[['freight', 'truck', 'باربری', 'به همه شهرها، کرایه با باربری'], ['city', 'map-pin', 'ارسال شهری', 'پیک یا وانت، داخل شهر'], ['pickup', 'store', 'تحویل از انبار', 'خودتان تحویل می‌گیرید']].map(([v, i, t, d], n) => `<label><input type="radio" name="ship" value="${v}"${n ? '' : ' checked'}><span>${ic(i)}<b>${t}</b><small>${d}</small><em data-ship-price="${v}"></em></span></label>`).join('')}</div></fieldset>
     <fieldset data-address><legend>نشانی</legend><div class="two">
       <div class="fld"><label for="province-b">استان</label><input type="hidden" name="province"><button class="pickbtn" type="button" id="province-b" aria-haspopup="dialog" aria-describedby="province-e">انتخاب استان</button><p class="err" id="province-e"></p></div>
       ${field('city', 'شهر', 'autocomplete="address-level2"')}

@@ -82,9 +82,10 @@ export function quoteCart(lines, catalog, taken = []) {
   };
 }
 
-/** Delivery price for a whole order, rounded up to a thousand toman. */
+/** Delivery price for a whole order, rounded up to a thousand toman, or null when it is not known in advance. */
 export function shipCost(way, grams) {
-  const { base, free, perKg } = delivery[way];
+  const { varies, base, free, perKg } = delivery[way];
+  if (varies) return null;
   return Math.ceil((base + Math.max(0, grams / 1000 - free) * perKg) / 1000) * 1000;
 }
 

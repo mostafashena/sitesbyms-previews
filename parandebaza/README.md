@@ -34,13 +34,17 @@ Product pictures are `assets/img/p/<slug>-<view>.webp`, plus a small `-s` copy. 
 
 ## Delivery
 
-The final amount includes delivery. The rates in `catalog.js` (`delivery`) are samples: a base price plus a price per kilo.
+Rates are in `catalog.js` (`delivery`). Freight is shown as variable and is not part of the amount to pay. City delivery is a sample rate and is included in the final amount.
 
 ## Stock hold
 
 Opening the checkout holds the cart for 15 minutes. Editing the cart does not add time. A failed payment keeps the hold; a paid order turns it into a sale.
 
 Holds and orders are saved in the browser, so other tabs of the same browser see them, but other devices do not. Paid test orders free their stock after a day, or with the reset button under the invoice.
+
+## Printed invoice
+
+Rows shrink as items are added so an order prints on one A4 or Letter page. The largest possible order of the sample catalogue has 45 rows.
 
 ## Not built yet
 
