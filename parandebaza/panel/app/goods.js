@@ -1,11 +1,11 @@
-// The one way to choose goods, in every form: a search box for name, code or pack size, two filters, and each product with its packs.
+// The one way to choose goods, in every form: a search box for name, code or pack size, the categories, one filter, and each product with its packs.
 import { products, bySlug, docs, freeNow, kinds, birds, warehouses } from './data.js';
 import { cellGrams, countOf, LOOSE } from './core.js';
 import { searchProducts, popular } from './products-core.js';
-import { ic, select, kilo, num, fa, weight, pic, esc, DAY } from './ui.js';
+import { ic, chips, select, kilo, num, fa, weight, pic, esc, DAY } from './ui.js';
 
 const SHOWN = 40;
-export const packsOn = p => [...p.packs.filter(k => k.on).sort((a, b) => b.g - a.g).map(k => k.g), LOOSE];
+export const packsOn = p => [...p.packs.filter(k => k.on).sort((a, b) => b.g - a.g).map(k => k.g), ...(p.loose.on === false ? [] : [LOOSE])];
 let shown = 0;
 
 /**
@@ -16,7 +16,7 @@ let shown = 0;
 export function goodsPicker(el, o) {
   const sizes = o.sizes ?? packsOn; let kind = '', bird = '', found = [], at = 0;
   el.className = `picker${o.open ? ' open' : ''}`;
-  el.innerHTML = `<div class="pickbar"><label class="searchbox">${ic('search')}<input type="search" placeholder="نام، کد یا وزن، مثل: ارزن سفید ۵۰۰" aria-label="جست‌وجوی کالا با نام، کد یا وزن" autocomplete="off" data-search></label>${select('data-kind aria-label="دسته"', [['', 'همه دسته‌ها'], ...Object.entries(kinds).map(([k, n]) => [k, esc(n)])], '')}${select('data-bird aria-label="پرنده"', [['', 'همه پرنده‌ها'], ...Object.entries(birds).map(([k, n]) => [k, esc(n)])], '')}</div><div class="hits"${o.open ? '' : ' hidden'}><ul></ul></div>`;
+  el.innerHTML = `<div class="pickbar"><label class="searchbox">${ic('search')}<input type="search" placeholder="نام، کد یا وزن، مثل: شاهدانه ۵۰۰" aria-label="جست‌وجوی کالا با نام، کد یا وزن" autocomplete="off" data-search></label>${select('data-bird aria-label="مناسب برای"', [['', 'برای همه'], ...Object.entries(birds).map(([k, n]) => [k, esc(n)])], '')}</div>${chips('goodskind', 'دسته', [['', 'همه'], ...Object.entries(kinds).map(([k, n]) => [k, esc(n)])], '')}<div class="hits"${o.open ? '' : ' hidden'}><ul></ul></div>`;
   const input = el.querySelector('[data-search]'), box = el.querySelector('.hits'), ul = box.firstChild;
   const best = popular(docs(), { from: Date.now() - 30 * DAY }).slice(0, 12);
 
@@ -34,7 +34,7 @@ export function goodsPicker(el, o) {
     const wh = o.wh();
     ul.innerHTML = found.slice(0, SHOWN).map(({ p, size }, i) => {
       const c = freeNow(wh, p.slug), g = cellGrams(c);
-      return `${heads.has(i) ? `<li class="group">${heads.get(i)}</li>` : ''}<li class="hit" data-n="${i}"><button type="button" class="what" tabindex="-1" data-slug="${p.slug}">${pic(p.slug)}<span><b>${esc(p.name)}</b><small>${fa(esc(p.code))}، <span class="${g ? '' : 'out'}">${g ? `${kilo(g)} در ${warehouses[wh]}` : `در ${warehouses[wh]} موجود نیست`}</span></small></span></button>
+      return `${heads.has(i) ? `<li class="group">${heads.get(i)}</li>` : ''}<li class="hit" data-n="${i}"><button type="button" class="what" tabindex="-1" data-slug="${p.slug}">${pic(p.slug)}<span><b>${esc(p.name)}</b><small>${fa(esc(p.code))}، ${p.brand ? `${esc(p.brand)}، ` : ''}<span class="${g ? '' : 'out'}">${g ? `${kilo(g)} در ${warehouses[wh]}` : `در ${warehouses[wh]} موجود نیست`}</span></small></span></button>
         <div class="packs">${sizes(p).map(s => { const n = s ? countOf(c.units.filter(u => u.size === s)) : c.loose; return `<button type="button" tabindex="-1" data-slug="${p.slug}" data-size="${s}" class="${s === size ? 'match' : ''}${n ? '' : ' zero'}"><b>${s ? weight(s) : o.loose ?? 'فله'}</b><small>${o.note ? o.note(p, s) : s ? `${num(n)} عدد` : kilo(n)}</small></button>`; }).join('')}</div></li>`; }).join('')
       + (found.length > SHOWN ? `<li class="group">${num(found.length - SHOWN)} محصول دیگر هم هست. چند حرف بنویسید یا فیلتر کنید.</li>` : '') || `<li class="none">کالایی با این مشخصات نیست</li>`;
     mark();
@@ -55,7 +55,7 @@ export function goodsPicker(el, o) {
   box.onmousedown = e => e.preventDefault();
   el.onclick = e => { const b = e.target.closest('[data-slug]'); if (!b) return; e.stopPropagation(); const hit = found.find(x => x.p.slug === b.dataset.slug); take(b.dataset.slug, b.dataset.size === undefined ? hit?.size ?? sizes(bySlug[b.dataset.slug])[0] : Number(b.dataset.size)); };
   el.oninput = e => { e.stopPropagation(); if (e.target === input) { at = 0; if (box.hidden) show(true); else draw(); } };
-  el.onchange = e => { e.stopPropagation(); if (e.target.matches('[data-kind]')) kind = e.target.value; else if (e.target.matches('[data-bird]')) bird = e.target.value; else return; at = 0; if (box.hidden) show(true); else draw(); };
+  el.onchange = e => { e.stopPropagation(); if (e.target.name === 'goodskind') kind = e.target.value; else if (e.target.matches('[data-bird]')) bird = e.target.value; else return; at = 0; if (box.hidden) show(true); else draw(); };
   el.onkeydown = e => {
     if (e.target !== input) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (box.hidden) show(true); else move(e.key === 'ArrowDown' ? 1 : -1); }

@@ -10,7 +10,7 @@ import { latin, num, packName, readAmount, weight } from '../../assets/format.js
 import { plain } from '../../assets/search.js';
 
 const fold = s => plain(latin(s ?? '')).trim();
-const fields = { name: ['نام محصول', 'نام', 'محصول'], code: ['کد', 'کد محصول'], kind: ['دسته', 'دسته بندی'], birds: ['مناسب برای', 'پرنده', 'پرنده ها'], text: ['توضیح', 'توضیحات'], min: ['حداقل موجودی', 'حداقل موجودی کیلو'] };
+const fields = { name: ['نام محصول', 'نام', 'محصول'], code: ['کد', 'کد محصول'], brand: ['برند', 'مارک'], kind: ['دسته', 'دسته بندی'], birds: ['مناسب برای', 'پرنده', 'پرنده ها'], text: ['توضیح', 'توضیحات'], min: ['حداقل موجودی', 'حداقل موجودی کیلو'] };
 const known = new Map(Object.entries(fields).flatMap(([k, names]) => names.map(n => [fold(n), k])));
 /** What a heading means: a field, { price: 'loose' | 'wholesale' | grams }, or null. */
 export function columnOf(title) {
@@ -26,8 +26,8 @@ const packTitle = g => isBag(g) ? `قیمت هر کیلو، ${packName(g)}` : `�
 /** The sheet to fill in: headings, then a row for each product. Prices are as in the panel: per pack, or per kilo for bags and loose goods. */
 export function sheetOf(products, kinds, birds, sizes = [...new Set(products.flatMap(p => p.packs.map(k => k.g)))].sort((a, b) => a - b)) {
   const price = (perKg, g) => perKg ? Math.round(g && !isBag(g) ? perKg * g / 1000 : perKg) : '-';
-  return [['کد', 'نام محصول', 'دسته', 'مناسب برای', ...sizes.map(packTitle), 'قیمت هر کیلو فله', 'قیمت هر کیلو عمده', 'حداقل موجودی', 'توضیح'],
-    ...products.map(p => [p.code, p.name, kinds[p.kind] ?? '', p.birds.map(b => birds[b]).join('، '), ...sizes.map(g => { const k = p.packs.find(k => k.g === g); return k ? price(k.perKg, g) : ''; }), p.loose.perKg ? price(p.loose.perKg) : '', p.wholesale ? price(p.wholesale) : '', p.min ? p.min / 1000 : '', p.text ?? ''])];
+  return [['کد', 'نام محصول', 'برند', 'دسته', 'مناسب برای', ...sizes.map(packTitle), 'قیمت هر کیلو فله', 'قیمت هر کیلو عمده', 'حداقل موجودی', 'توضیح'],
+    ...products.map(p => [p.code, p.name, p.brand ?? '', kinds[p.kind] ?? '', p.birds.map(b => birds[b]).join('، '), ...sizes.map(g => { const k = p.packs.find(k => k.g === g); return k ? price(k.perKg, g) : ''; }), p.loose.perKg && p.loose.on !== false ? price(p.loose.perKg) : '', p.wholesale ? price(p.wholesale) : '', p.min ? p.min / 1000 : '', p.text ?? ''])];
 }
 
 /**
@@ -48,8 +48,9 @@ export function readSheet(sheet, { products, docs, kinds, birds, id = i => `i${D
     const line = at + n + 2, notes = [], bad = [], get = k => { const i = heads.indexOf(k); return i < 0 ? '' : (r[i] ?? '').trim(); };
     const code = latin(get('code')), name = get('name').replace(/\s+/g, ' ');
     const old = (code ? products.find(p => fold(p.code) === fold(code)) : products.find(p => fold(p.name) === fold(name))) ?? null;
-    const p = old ? structuredClone(old) : { slug: `p${id(n)}`, code: code || nextCode(all), name: '', kind: '', birds: [], text: '', use: '', contents: '', tone: 'green', active: true, site: false, gallery: [], packs: [], loose: { code: '', photo: null } };
+    const p = old ? structuredClone(old) : { slug: `p${id(n)}`, code: code || nextCode(all), name: '', brand: '', kind: '', birds: [], text: '', use: '', contents: '', tone: 'green', active: true, site: false, gallery: [], packs: [], loose: { code: '', photo: null } };
     if (name) p.name = name;
+    if (get('brand')) p.brand = get('brand');
     if (get('text')) p.text = get('text');
     if (get('min')) { const m = readAmount(get('min')); if (m >= 0) p.min = Math.round(m * 1000); else bad.push('حداقل موجودی عدد نیست.'); }
     heads.forEach((h, i) => {
@@ -60,7 +61,7 @@ export function readSheet(sheet, { products, docs, kinds, birds, id = i => `i${D
       // The same price as shown must not change the stored one, which may carry a fraction.
       const shown = was?.perKg ? Math.round(g && !isBag(g) ? was.perKg * g / 1000 : was.perKg) : 0, same = was && (none || shown === typed);
       if (same && (was.on ?? true)) return;
-      if (h.price === 'loose') p.loose.perKg = now; else if (h.price === 'wholesale') p.wholesale = now;
+      if (h.price === 'loose') Object.assign(p.loose, { perKg: now, on: true }); else if (h.price === 'wholesale') p.wholesale = now;
       else if (was) { was.on = true; if (!same) was.perKg = now; }
       else { p.packs.push({ g, code: '', photo: p.gallery[0] ?? null, on: true, site: !!old?.site, ...(now ? { perKg: now } : {}) }); if (old) notes.push(`${packName(g)} اضافه می‌شود`); }
       if (old && !same && was) notes.push(`${h.price === 'loose' ? 'فله' : h.price === 'wholesale' ? 'عمده' : weight(g)}: ${shown ? `از ${num(shown)}` : 'بی‌قیمت'} به ${num(typed)}`);
@@ -78,7 +79,7 @@ export function readSheet(sheet, { products, docs, kinds, birds, id = i => `i${D
     if (birdsHere.length) full.birds = [...new Set(birdsHere.map(b => named('birds', b)))];
     if (old) {
       if (full.name !== old.name) notes.unshift(`نام: ${full.name}`);
-      for (const [k, t] of [['kind', 'دسته'], ['birds', 'پرنده‌ها'], ['text', 'توضیح'], ['min', 'حداقل موجودی']]) if (JSON.stringify(full[k]) !== JSON.stringify(old[k])) notes.push(`${t} عوض می‌شود`);
+      for (const [k, t] of [['brand', 'برند'], ['kind', 'دسته'], ['birds', '«مناسب برای»'], ['text', 'توضیح'], ['min', 'حداقل موجودی']]) if (JSON.stringify(full[k]) !== JSON.stringify(old[k])) notes.push(`${t} عوض می‌شود`);
       all[all.findIndex(x => x.slug === old.slug)] = full;
     } else all.push(full);
     rows.push({ line, status: !old ? 'new' : notes.length ? 'change' : 'same', p: full, old, notes });

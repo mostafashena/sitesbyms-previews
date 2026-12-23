@@ -9,7 +9,7 @@ const small = g => g && g < BAG_FROM;
 /** Every price a product has: [key, name, grams for a price per pack or 0 for a price per kilo, price per kilo]. */
 export const priceRows = p => [
   ...[...p.packs].filter(k => k.on).sort((a, b) => a.g - b.g).map(k => [String(k.g), packName(k.g), small(k.g) ? k.g : 0, k.perKg]),
-  ['loose', 'فله', 0, p.loose.perKg],
+  ...(p.loose.on === false ? [] : [['loose', 'فله', 0, p.loose.perKg]]),
   ...(p.packs.some(k => k.on && !small(k.g)) ? [['wholesale', `عمده، از ${weight(WHOLESALE)}`, 0, p.wholesale]] : []),
 ];
 export const shownPrice = (g, perKg) => perKg ? Math.round(g ? perKg * g / 1000 : perKg) : 0;

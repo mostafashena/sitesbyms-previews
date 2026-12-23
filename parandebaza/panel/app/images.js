@@ -1,5 +1,7 @@
 // Product photos. A reference is either a store picture ("white-millet-mac") or one added in the panel ("up:...").
 // Added photos are made smaller and kept in this browser's IndexedDB; on the real panel they are uploaded to the server.
+import { products } from '../../assets/catalog.js';
+
 const root = document.documentElement.dataset.root;
 const urls = new Map(); // reference -> object URL
 const MAX = 1200;
@@ -26,6 +28,9 @@ export const ready = (async () => {
 
 export const src = (ref, small = false) => ref?.startsWith('up:') ? urls.get(ref) ?? '' : ref ? `${root}assets/img/p/${ref}${small ? '-s' : ''}.webp` : '';
 export const isPack = ref => /-(sack|pouch)$/.test(ref ?? ''); // cut-out packs are shown whole, photos fill their frame
+const bowls = new Set(products.filter(p => p.brand).flatMap(p => [`${p.slug}-sack`, `${p.slug}-pouch`]));
+/** Class of a picture's frame. Another brand's goods are cut out as a bowl with room around it, so they are drawn larger. */
+export const fit = ref => !ref ? '' : !isPack(ref) ? ' fill' : bowls.has(ref) ? ' bowl' : '';
 
 /** Turns a chosen file into a saved photo. Rejects when the browser cannot read it as a picture. */
 export async function addPhoto(file) {

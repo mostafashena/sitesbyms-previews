@@ -7,9 +7,8 @@ Persian admin panel as a single static page. No build step and no runtime depend
 | `app/core.js` | Stock and weight rules, free of DOM code |
 | `app/products-core.js`, `buying-core.js`, `orders-core.js` | Rules for products and the three stock figures, for cost price and purchase corrections, and for orders. Also free of DOM code |
 | `app/import-core.js`, `xlsx.js` | Products from an Excel or CSV sheet: what each row would do, and a small reader and writer of .xlsx files. Free of DOM code |
-| `app/upgrade.js` | Turns a state saved in the browser by the previous version into the present one |
 | `app/access-core.js` | Rights, roles and which warehouses a user sees |
-| `app/seed.js` | Invented sample data: 45 days of documents ending today, open orders, carts, three users and about 200 extra varieties so that searching can be tried at a real size |
+| `app/seed.js` | Invented sample data: 45 days of documents ending today, open orders, carts and three users. Its products come from the store's catalogue; when that list changes, the saved sample data starts afresh and only users made in the panel are kept |
 | `app/data.js` | Saved state and the demo sign-in |
 | `app/images.js` | Uploaded photos, kept in this browser |
 | `app/main.js` | Sign-in page, frame, routes |
@@ -20,7 +19,7 @@ Persian admin panel as a single static page. No build step and no runtime depend
 | `app/bulk.js`, `import.js`, `price-list.js`, `slip.js` | Changing many prices or minimums at once, the Excel page, today's prices as pictures, and the warehouse slip without prices |
 | `app/goods.js` | The one goods chooser used in every form (F2 jumps to it) |
 | `app/select.js` | The one dropdown: a list under the button, or a sheet on a phone |
-| `app/names.js` | Adding and editing categories and birds |
+| `app/names.js` | Adding and editing categories, birds and animals |
 | `app/ui.js` | Formatting, Persian calendar, dialogs, and the shared pattern: `head`, `table`, `listPage`, `section`, `formPage`, `goodRow`. New pages should be built from these |
 
 Test with `node --test _test/*.mjs`.

@@ -2,14 +2,14 @@
 import { products, bySlug, kinds, birds, docs, sizesUsed, productUsed, saveProduct, setActive, removeProduct } from './data.js';
 import { problems, nextCode } from './products-core.js';
 import { editNames } from './names.js';
-import { addPhoto, src, isPack } from './images.js';
+import { addPhoto, src, fit } from './images.js';
 import { ic, weight, packName, select, amount, frame, typed, num, fa, esc, dialog, ask, toast, empty, head } from './ui.js';
 
-const COMMON = [200, 500, 1_000, 5_000, 25_000, 50_000];
+const COMMON = [500, 1_000, 5_000, 10_000, 25_000, 40_000, 50_000];
 let draft = null; // { key, p }: kept while the panel is open, so leaving the page does not lose the entry
 export const dropDraft = () => { draft = null; };
 
-const fresh = () => ({ slug: `p${Date.now().toString(36)}`, code: nextCode(products), name: '', kind: Object.keys(kinds)[0], birds: [], text: '', use: '', contents: '', tone: 'green', active: true, site: true, gallery: [], packs: [], loose: { code: '', photo: null } });
+const fresh = () => ({ slug: `p${Date.now().toString(36)}`, code: nextCode(products), name: '', brand: '', kind: Object.keys(kinds)[0], birds: [], text: '', use: '', contents: '', tone: 'green', active: true, site: true, gallery: [], packs: [], loose: { code: '', photo: null, on: true } });
 /** Starts a new product from another one: a second variety or grade usually shares everything but its name and stock. */
 export function copyProduct(from) {
   const p = structuredClone(from), n = fresh();
@@ -27,11 +27,12 @@ export function productForm(main, slug) {
   main.innerHTML = `<form class="entry product" novalidate>${head({ back: old ? [`products/${slug}`, esc(old.name)] : ['products', 'محصولات'], title: old ? 'ویرایش محصول' : 'محصول تازه' })}
     <div class="cols"><div>
       <section class="card" data-s="name code min"><h2>مشخصات</h2><div class="fields spec">
-        <label class="f wide">نام محصول<input data-f="name" value="${esc(p.name)}" autocomplete="off" placeholder="مثلاً ارزن سفید ایرانی، درجه ۱"></label>
+        <label class="f wide">نام محصول<input data-f="name" value="${esc(p.name)}" autocomplete="off" placeholder="مثلاً گندم درجه ۲"></label>
         <label class="f">کد<input data-f="code" value="${esc(p.code)}" autocomplete="off" dir="ltr"></label>
-        <div class="f">دسته<span class="withbtn"><span data-kinds></span><button type="button" class="icon" data-names="kinds" aria-label="افزودن و ویرایش دسته‌ها" title="افزودن و ویرایش دسته‌ها">${ic('plus')}</button></span></div>
+        <label class="f">برند<input data-f="brand" value="${esc(p.brand)}" autocomplete="off" placeholder="اگر برند دیگری است"></label>
+        <div class="f kindof">دسته<span class="withbtn"><span data-kinds></span><button type="button" class="icon" data-names="kinds" aria-label="افزودن و ویرایش دسته‌ها" title="افزودن و ویرایش دسته‌ها">${ic('plus')}</button></span></div>
         <label class="f">حداقل موجودی${amount('data-min', (p.min ?? 0) / 1000, 'کیلو', 'حداقل موجودی به کیلو')}</label><p class="hint minhint">اگر موجودی در دسترس همه انبارها از این کمتر شود، در داشبورد هشدار می‌آید. خالی یعنی بدون هشدار.</p>
-        <fieldset class="f all"><legend>مناسب کدام پرنده</legend><div class="picksome" data-birds></div></fieldset>
+        <fieldset class="f all"><legend>مناسب برای</legend><div class="picksome" data-birds></div></fieldset>
         <label class="f all">توضیح<textarea data-f="text" rows="3">${esc(p.text)}</textarea></label></div><p class="msg" data-e="name code min"></p></section>
       <section class="card"><h2>عکس‌ها</h2><p class="hint">عکس اول، کاور محصول است. برای تغییر ترتیب، عکس را بکشید.</p>
         <ul class="gallery" data-gallery></ul><input type="file" accept="image/*" multiple hidden data-file><p class="msg" data-e="gallery"></p></section>
@@ -48,7 +49,7 @@ export function productForm(main, slug) {
     if (!kinds[p.kind]) [p.kind] = Object.keys(kinds);
     p.birds = p.birds.filter(b => birds[b]);
     $('[data-kinds]').innerHTML = select('data-kind aria-label="دسته"', Object.entries(kinds).map(([k, n]) => [k, esc(n)]), p.kind);
-    $('[data-birds]').innerHTML = Object.entries(birds).map(([k, n]) => `<label><input type="checkbox" data-bird="${k}"${p.birds.includes(k) ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('') + `<button type="button" class="new" data-names="birds">${ic('plus')}پرنده تازه</button>`;
+    $('[data-birds]').innerHTML = Object.entries(birds).map(([k, n]) => `<label><input type="checkbox" data-bird="${k}"${p.birds.includes(k) ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('') + `<button type="button" class="new" data-names="birds">${ic('plus')}مورد تازه</button>`;
   };
   drawNames();
   const clear = () => { main.querySelectorAll('.msg').forEach(m => { m.textContent = ''; }); };
@@ -57,7 +58,7 @@ export function productForm(main, slug) {
     const list = p.packs.filter(k => k.on && k.site && k.g > 0).sort((a, b) => a.g - b.g);
     if (!list.some(k => k.g === sample)) sample = null;
     const ref = list.find(k => k.g === sample)?.photo ?? p.gallery[0];
-    $('[data-preview]').innerHTML = `<div class="shelf${p.site && p.active ? '' : ' off'}"><div class="stagepic ${p.tone}${isPack(ref) || !ref ? '' : ' fill'}">${src(ref) ? `<img src="${src(ref)}" alt="">` : ic('camera')}</div><b>${esc(p.name) || 'نام محصول'}</b>${list.length ? `<div class="picksome">${list.map(k => `<button type="button" data-sample="${k.g}" aria-pressed="${k.g === sample}">${weight(k.g)}</button>`).join('')}</div>` : ''}</div>`;
+    $('[data-preview]').innerHTML = `<div class="shelf${p.site && p.active ? '' : ' off'}"><div class="stagepic ${p.tone}${fit(ref)}">${src(ref) ? `<img src="${src(ref)}" alt="">` : ic('camera')}</div><b>${esc(p.name) || 'نام محصول'}</b>${list.length ? `<div class="picksome">${list.map(k => `<button type="button" data-sample="${k.g}" aria-pressed="${k.g === sample}">${weight(k.g)}</button>`).join('')}</div>` : ''}</div>`;
   };
   const drawGallery = () => {
     gal.innerHTML = p.gallery.map((r, i) => `<li data-r="${esc(r)}">${frame(r, p.tone)}<em>کاور</em><button type="button" class="grip" data-grip aria-label="جابه‌جایی عکس ${fa(i + 1)}، با کلیدهای چپ و راست">${ic('grip-vertical')}</button><button type="button" class="off" data-drop aria-label="برداشتن عکس ${fa(i + 1)}">${ic('x')}</button></li>`).join('') + `<li class="new"><button type="button" data-upload>${ic('image-plus')}افزودن عکس</button></li>`;
@@ -69,7 +70,7 @@ export function productForm(main, slug) {
         <label class="f">کد<input data-c value="${esc(k.code)}" placeholder="خودکار" autocomplete="off" dir="ltr"></label>
         <label class="switch"><span>در سایت</span><input type="checkbox" role="switch" data-ps${k.site ? ' checked' : ''}${k.on ? '' : ' disabled'}></label>
         ${lock ? `<button type="button" class="link" data-on>${k.on ? 'غیرفعال کردن' : 'فعال کردن'}</button>` : `<button type="button" class="icon" data-del aria-label="حذف بسته‌بندی">${ic('trash-2')}</button>`}</li>`; }).join('')
-      + `<li class="loose" data-i="loose"><button type="button" class="photo" data-photo aria-label="عکس فله">${frame(p.loose.photo, p.tone)}</button><div class="f">وزن<span class="fixed">فله</span></div><label class="f">کد<input data-c value="${esc(p.loose.code)}" placeholder="خودکار" autocomplete="off" dir="ltr"></label><small>فقط فروش حضوری و تلفنی</small></li>`;
+      + `<li class="loose" data-i="loose"><button type="button" class="photo" data-photo aria-label="عکس فله">${frame(p.loose.photo, p.tone)}</button><div class="f">وزن<span class="fixed">فله</span></div><label class="f">کد<input data-c value="${esc(p.loose.code)}" placeholder="خودکار" autocomplete="off" dir="ltr"></label><label class="switch"><span>فروش فله</span><input type="checkbox" role="switch" data-loose-on${p.loose.on === false ? '' : ' checked'}></label><small>حضوری و تلفنی</small></li>`;
     $('[data-quick]').innerHTML = COMMON.filter(g => !p.packs.some(k => k.g === g)).map(g => `<button type="button" data-add="${g}">${ic('plus')}${weight(g)}</button>`).join('') + `<button type="button" data-add="0">${ic('plus')}وزن دیگر</button>`;
     drawPreview();
   };
@@ -137,6 +138,7 @@ export function productForm(main, slug) {
     if (el.matches('[data-kind]')) p.kind = el.value;
     if (el.dataset.bird) p.birds = Object.keys(birds).filter(b => main.querySelector(`[data-bird="${b}"]`).checked);
     if (el.matches('[data-site]')) { p.site = el.checked; clear(); drawPreview(); }
+    if (el.matches('[data-loose-on]')) p.loose.on = el.checked;
     if (el.matches('[data-ps]')) { k.site = el.checked; drawPreview(); }
     if (el.matches('[data-u]')) { const w = typed(el.closest('li').querySelector('[data-w]')); k.unit = el.value; k.fresh = true; if (w) k.g = Math.round(w * (k.unit === 'kg' ? 1000 : 1)); drawPreview(); }
   };
@@ -165,7 +167,7 @@ export function productForm(main, slug) {
       const f = bad[0][0], el = f === 'gallery' ? gal.querySelector('[data-upload]') : f === 'packs' ? packs.querySelector('input') : $(f === 'min' ? '[data-min]' : `[data-f="${f}"]`);
       el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' }); return;
     }
-    const clean = saveProduct({ ...p, name: p.name.trim(), code: p.code.trim(), text: p.text.trim(), use: p.birds.map(b => birds[b]).join('، '), packs: p.packs.map(({ unit, fresh, ...k }) => k) });
+    const clean = saveProduct({ ...p, name: p.name.trim(), code: p.code.trim(), text: p.text.trim(), brand: (p.brand ?? '').trim(), use: p.birds.map(b => birds[b]).join('، '), packs: p.packs.map(({ unit, fresh, ...k }) => k) });
     draft = null; toast(old ? 'تغییرها ذخیره شد' : 'محصول ساخته شد'); location.hash = `#/products/${clean.slug}`;
   };
 }

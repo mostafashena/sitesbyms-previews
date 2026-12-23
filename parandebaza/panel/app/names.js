@@ -3,7 +3,7 @@ import { kinds, birds, saveNames, nameUsed } from './data.js';
 import { plain } from '../../assets/search.js';
 import { ic, esc, dialog, toast } from './ui.js';
 
-const texts = { kinds: ['دسته‌های محصول', 'دسته تازه', 'مثلاً مکمل'], birds: ['پرنده‌ها', 'پرنده تازه', 'مثلاً طوطی'] };
+const texts = { kinds: ['دسته‌های محصول', 'دسته تازه', 'مثلاً مکمل'], birds: ['پرنده‌ها و حیوان‌ها', 'مورد تازه', 'مثلاً طوطی'] };
 /** Resolves to the key of a newly added name, true when something else changed, or false. */
 export const editNames = which => new Promise(done => {
   const [title, one, hint] = texts[which], rows = Object.entries(which === 'kinds' ? kinds : birds); let result = false;
