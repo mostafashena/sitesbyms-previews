@@ -6,7 +6,7 @@ import { late } from './orders-core.js';
 import { copyEntry } from './entry-form.js';
 import { copySale } from './sale-form.js';
 import { stateChip, route, fixChange, signed, mayReceive, confirmArrival } from './lists.js';
-import { ic, time, fullDate, ago, kilo, weight, money, num, fa, types, reasons, sources, esc, contents, words, empty, ask, toast, root, head, section, table, mainCell, steps, openRow } from './ui.js';
+import { ic, time, fullDate, ago, kilo, weight, money, num, fa, types, reasons, sources, esc, contents, changes, orderedText, words, empty, ask, toast, root, head, section, table, mainCell, steps, openRow } from './ui.js';
 
 const bad = l => gramsOf(l.bad ?? [], l.badLoose ?? 0);
 const name = l => esc(bySlug[l.slug]?.name ?? 'محصول حذف‌شده');
@@ -16,7 +16,7 @@ const when = t => `${fullDate(t)}، ${time(t)}`;
 /** Columns and cells of the printed lines of each kind of document. */
 const lines = (d, priced) => ({
   move: [['وزن'], l => [goods(l), weight(gramsOf(l.units, l.loose))]],
-  fix: [['اضافه', 'کم', 'تغییر'], l => [goods(l, l.ref ? '' : ' '), gramsOf(l.units, l.loose) ? contents(l.units, l.loose) : '۰', gramsOf(l.gone ?? [], l.goneLoose ?? 0) ? contents(l.gone, l.goneLoose) : '۰', `<b>${signed(fixChange(l))}</b>`]],
+  fix: [['تغییر وزن'], l => [goods(l, changes(l.units, l.loose) || 'فقط قیمت'), `<b>${signed(fixChange(l))}</b>`]],
   pack: [['بسته پر شده', 'برگشت به فله', 'ضایعات'], l => [goods(l, `باز شده: ${contents(l.units, l.loose)}`), `<b>${contents(l.made)}</b>`, l.madeLoose ? weight(l.madeLoose) : '۰', l.waste ? weight(l.waste) : '۰']],
 }[d.type] ?? [['وزن', ...(priced ? ['هر کیلو', 'مبلغ (تومان)'] : [])], l => [goods(l, bad(l) ? [gramsOf(l.units, l.loose) ? `سالم: ${contents(l.units, l.loose)}` : '', `ضایعات: ${contents(l.bad, l.badLoose)}`].filter(Boolean).join('، ') : ''), weight(gramsOf(l.units, l.loose) + bad(l)), ...(priced ? [num(Math.round(l.perKg)), `<b>${num(l.total)}</b>`] : [])]]);
 

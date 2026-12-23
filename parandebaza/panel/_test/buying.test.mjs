@@ -6,15 +6,16 @@ import { seed } from '../app/seed.js';
 
 const K = 1000, B = 50 * K;
 const buy = (id, line, more = {}) => ({ id, type: 'in', wh: 'a', supplier: 's', lines: [{ slug: 'x', size: line.size, ...buyLine(line) }], ...more });
-const bags = (n, price, odd = [], per = 'kg') => ({ size: B, n, odd, per, price });
+const bags = (n, price, g = n * B, per = 'kg') => ({ size: B, n, g, per, price });
 
 test('a line per kilo is billed on real weight, a line per bag on the count', () => {
-  const kg = buyLine(bags(20, 30_000, [{ w: 49 * K, n: 2 }])), bag = buyLine(bags(20, 1_500_000, [{ w: 49 * K, n: 2 }], 'unit'));
-  assert.equal(kg.g, 998 * K); assert.equal(kg.total, 29_940_000);
+  const kg = buyLine(bags(20, 30_000, 991 * K)), bag = buyLine(bags(20, 1_500_000, 991 * K, 'unit'));
+  assert.deepEqual(kg.units, [unit(B, 20, 991 * K)]); assert.equal(kg.total, 29_730_000);
   assert.equal(bag.total, 30_000_000); assert.ok(bag.perKg > 30_000);
   assert.equal(buyLine(bags(1.5, 100)), null);
-  assert.equal(buyLine(bags(1, 100, [{ w: 49 * K, n: 2 }])), null);
+  assert.equal(buyLine(bags(2, 100, 0)), null);
   assert.equal(buyLine({ size: 0, g: 0, per: 'kg', price: 5 }), null);
+  assert.equal(buyLine({ size: 500, n: 4, g: 0, per: 'unit', price: 10_000 }).g, 2 * K);
 });
 
 test('cost is a weighted average and carries freight and unloading', () => {
@@ -23,14 +24,14 @@ test('cost is a weighted average and carries freight and unloading', () => {
   assert.equal(costs([a]).x.perKg, 20_000);
   assert.equal(costs([a, b]).x.perKg, (500 * 20_000 + 1500 * 25_000) / 2000);
   assert.equal(costAfter(costs([a]), b.lines, 1000, 'x'), costs([a, b]).x.perKg);
-  const sale = { id: 'out-1', type: 'out', wh: 'a', lines: [{ slug: 'x', units: [unit(B, B, 4)], loose: 0 }] };
+  const sale = { id: 'out-1', type: 'out', wh: 'a', lines: [{ slug: 'x', units: [unit(B, 4)], loose: 0 }] };
   assert.equal(costs([a, sale]).x.perKg, 20_000);
   assert.equal(costs([a, sale]).x.g, 300 * K);
 });
 
 test('a return lowers the bill and what is left of the purchase', () => {
   const a = buy('in-1', bags(10, 20_000), { freight: 100_000 });
-  const back = { id: 'back-1', type: 'back', dir: 'out', ref: 'in-1', wh: 'a', lines: [{ slug: 'x', line: 0, units: [unit(B, B, 2)], loose: 0, total: 2_000_000 }] };
+  const back = { id: 'back-1', type: 'back', dir: 'out', ref: 'in-1', wh: 'a', lines: [{ slug: 'x', line: 0, units: [unit(B, 2)], loose: 0, total: 2_000_000 }] };
   assert.equal(netTotal([a, back], a), 8_100_000);
   assert.equal(gramsOf(standing([a, back], a)[0].units), 400 * K);
 });
@@ -38,12 +39,17 @@ test('a return lowers the bill and what is left of the purchase', () => {
 test('a correction puts right weight, price, bill and cost', () => {
   const a = buy('in-1', bags(10, 20_000)), was = standing([a], a)[0];
   assert.equal(fixLine(0, was, { units: was.units, loose: 0, perKg: 20_000 }, 0), null);
-  const line = fixLine(0, was, { units: [unit(B, B, 8), unit(B, 49 * K, 2)], loose: 0, perKg: 21_000 }, 0);
+  const line = fixLine(0, was, { units: [unit(B, 10, 498 * K)], loose: 0, perKg: 21_000 }, 0);
   const fix = { id: 'fix-1', type: 'fix', ref: 'in-1', wh: 'a', lines: [line] }, docs = [a, fix];
   assert.equal(netTotal(docs, a), 498 * 21_000);
   assert.equal(gramsOf(standing(docs, a)[0].units), 498 * K);
   assert.equal(gramsOf(replay(docs).a.x.units), 498 * K);
   assert.ok(Math.abs(costs(docs).x.perKg - 21_000) < 1);
+});
+
+test('kilos taken off the bags of a sale never went to the customer', () => {
+  const sale = { id: 'out-1', type: 'out', lines: [{ slug: 'x', units: [unit(B, 20, 1006 * K)], loose: -6 * K, perKg: 1 }] }, left = standing([sale], sale)[0];
+  assert.equal(gramsOf(left.units, left.loose), 1000 * K); assert.equal(left.loose, 0);
 });
 
 test('margins', () => {

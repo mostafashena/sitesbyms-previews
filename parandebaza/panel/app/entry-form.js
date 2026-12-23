@@ -1,23 +1,25 @@
 // Entry of goods. It is a draft until it is confirmed; confirming adds the stock, moves the cost price and sets the selling prices.
 // A user who may not see purchase prices records the goods and leaves the draft for someone who may.
 import { bySlug, docs, record, personById, draftById, docById, saveDraft, dropDraftDoc, setPrices, costsNow, can, myWhs } from './data.js';
-import { BAG_FROM } from './core.js';
+import { BAG_FROM, isBag, plausible } from './core.js';
 import { buyLine, costAfter, lastBuy } from './buying-core.js';
 import { priceFields, syncPrices, readPrice, pricesOk } from './prices.js';
 import { personCard, personProblem, keepPerson, againNote } from './people.js';
 import { goodsPicker, packsOn } from './goods.js';
+import { weighField, weighInput, weighClick, syncWeigh, weighed } from './scale.js';
 import { ic, select, amount, typed, typedInt, dateField, dayStart, DAY, kilo, money, num, fa, pic, packName, esc, toast, ask, empty, ago, section, field, result, goodRow, goodsCard, formPage } from './ui.js';
 
 let open = null; // { key, f }: the form being filled, kept while the panel is open
 export const dropEntry = () => { open = null; };
 const fresh = () => ({ type: 'in', wh: myWhs()[0], day: dayStart(Date.now()), person: null, theirNo: '', freight: 0, unload: 0, note: '', lines: [], prices: {} });
 
-/** The goods of an old purchase. Prices are typed anew, and light bags of the old load say nothing about the new one. */
-const linesOf = d => d.lines.filter(l => bySlug[l.slug]?.active).map(l => ({ slug: l.slug, size: l.size, n: l.size ? l.n : 0, g: l.size ? 0 : l.g, per: l.per ?? 'kg', price: 0, odd: [] }));
+const blank = (slug, size, n = 0) => ({ slug, size, n, parts: [0], per: 'kg', price: 0 });
+/** The goods of an old purchase. Prices and weights are typed anew: they belong to the new load. */
+const linesOf = d => d.lines.filter(l => bySlug[l.slug]?.active).map(l => ({ ...blank(l.slug, l.size, l.size ? l.n : 0), per: l.per ?? 'kg' }));
 /** Starts an entry for products that run low; the supplier is filled in when all of them last came from the same one. */
 export function startEntry(slugs) {
   const from = [...new Set(slugs.map(s => lastBuy(docs(), s)?.d.supplier))], one = from.length === 1 && from[0] && personById('suppliers', from[0]);
-  open = { key: 'new', f: { ...fresh(), person: one ? { ...one } : null, lines: slugs.map(slug => ({ slug, size: packsOn(bySlug[slug])[0], n: 0, g: 0, per: 'kg', price: 0, odd: [] })) } };
+  open = { key: 'new', f: { ...fresh(), person: one ? { ...one } : null, lines: slugs.map(slug => blank(slug, packsOn(bySlug[slug])[0])) } };
 }
 /** Starts a new entry from an old purchase: same supplier and goods. Prices are always typed anew. */
 export function copyEntry(d) {
@@ -41,7 +43,7 @@ export function entryForm(main, key) {
   dateField($('[data-date]'), f.day, v => { f.day = v; });
 
   const work = () => {
-    const lines = f.lines.map(l => { const r = buyLine(l); return { slug: l.slug, ...(r ?? { units: [], loose: 0, g: 0, total: 0, perKg: 0 }), ok: !!r && r.total > 0 }; });
+    const lines = f.lines.map(l => { const r = buyLine({ ...l, g: weighed(l.parts) }); return { slug: l.slug, ...(r ?? { units: [], loose: 0, g: 0, total: 0, perKg: 0 }), ok: !!r && r.total > 0 }; });
     const grams = lines.reduce((s, l) => s + l.g, 0), goods = lines.reduce((s, l) => s + l.total, 0), add = (f.freight || 0) + (f.unload || 0);
     return { lines, grams, goods, add, extra: grams ? add / grams * 1000 : 0, total: goods + add };
   };
@@ -52,9 +54,9 @@ export function entryForm(main, key) {
     ul.innerHTML = f.lines.map((l, i) => {
       const one = l.size >= BAG_FROM ? 'کیسه' : 'بسته';
       return goodRow(i, l.slug, {
-        fields: field('بسته‌بندی', select('data-size', [...new Set([...packsOn(bySlug[l.slug]), l.size])].map(g => [g, g ? packName(g) : 'فله']), l.size)) + field(l.size ? 'تعداد' : 'وزن', amount('data-qty', l.size ? l.n : l.g / 1000, l.size ? one : 'کیلو', l.size ? 'تعداد' : 'وزن به کیلو'))
+        fields: field('بسته‌بندی', select('data-size', [...new Set([...packsOn(bySlug[l.slug]), l.size])].map(g => [g, g ? packName(g) : 'فله']), l.size)) + (l.size ? field('تعداد', amount('data-qty', l.n, one, 'تعداد')) : '') + (!l.size || isBag(l.size) ? weighField(l.size ? 'وزن کل روی باسکول' : 'وزن', l.parts) : '')
           + (priced ? field('قیمت خرید', amount('data-price', l.price, 'تومان', 'قیمت خرید')) + field('قیمت برای', select('data-per', [['kg', 'هر کیلو'], ...(l.size ? [['unit', `هر ${one}`]] : [])], l.per)) + result('مبلغ', 'data-sum') : ''),
-        foot: l.odd.map((o, k) => `<div class="odd" data-k="${k}">${amount('data-on', o.n, one, 'تعداد با وزن متفاوت')}<span>با وزن</span>${amount('data-ow', o.w / 1000, 'کیلو', 'وزن واقعی')}<button type="button" class="icon" data-odd-del aria-label="حذف وزن متفاوت">${ic('x')}</button></div>`).join('') + (l.size ? `<button type="button" class="link" data-odd-add>${ic('scale')}بعضی وزن دیگری دارند</button>` : '') });
+      });
     }).join('');
     if (sells) {
       for (const s of Object.keys(f.prices)) if (!slugs().includes(s)) delete f.prices[s];
@@ -66,13 +68,15 @@ export function entryForm(main, key) {
   const sync = () => {
     const w = work();
     w.lines.forEach((x, i) => {
-      const li = ul.children[i], l = f.lines[i], last = priced && (lastBuy(docs(), l.slug, f.person?.id) ?? lastBuy(docs(), l.slug)), any = l.size ? l.n : l.g, plan = li.querySelector('[data-plan]');
+      const li = ul.children[i], l = f.lines[i], last = priced && (lastBuy(docs(), l.slug, f.person?.id) ?? lastBuy(docs(), l.slug)), any = l.n || weighed(l.parts), plan = li.querySelector('[data-plan]');
       li.querySelector('[data-sub]').textContent = !priced ? fa(bySlug[l.slug].code) : last ? `آخرین خرید: هر کیلو ${num(Math.round(last.l.perKg))} تومان، ${ago(last.d.at)}` : 'خرید اول';
       if (priced) li.querySelector('[data-sum]').textContent = num(x.total);
-      const many = l.size && l.odd.reduce((s, o) => s + (o.n || 0), 0) > l.n;
-      plan.textContent = !any ? '' : !x.g ? many ? 'تعداد وزن‌های متفاوت از کل بیشتر است.' : 'تعداد و وزن را با عدد درست بنویسید.'
-        : `وزن واقعی ${kilo(x.g)}${x.total && l.size ? l.per === 'unit' ? `، هر کیلو ${num(Math.round(x.perKg))} تومان` : `، هر ${l.size >= BAG_FROM ? 'کیسه' : 'بسته'} ${num(Math.round(x.perKg * l.size / 1000))} تومان` : ''}`;
-      plan.classList.toggle('bad', !!any && !x.g);
+      const g = weighed(l.parts), one = l.size >= BAG_FROM ? 'کیسه' : 'بسته', off = isBag(l.size) && x.g && !plausible(l.size, l.n, g), wrong = Number.isNaN(any) || Number.isNaN(g) || (l.size && !Number.isInteger(l.n)), wait = !x.g && !wrong;
+      x.off = off; x.wait = wait;
+      plan.textContent = !any || (wait && !isBag(l.size)) ? '' : wrong ? 'تعداد و وزن را با عدد درست بنویسید.' : wait ? g ? 'تعداد کیسه‌ها را هم بنویسید.' : 'وزن کل همه کیسه‌ها را بنویسید.' : off ? `میانگین هر کیسه ${kilo(Math.round(g / l.n / 10) * 10)} می‌شود. تعداد یا وزن درست نیست.`
+        : [isBag(l.size) ? `میانگین هر کیسه ${kilo(Math.round(g / l.n / 10) * 10)}` : `وزن ${kilo(x.g)}`, x.total && l.size ? l.per === 'unit' ? `هر کیلو ${num(Math.round(x.perKg))} تومان` : `هر ${one} ${num(Math.round(x.total / l.n))} تومان` : ''].filter(Boolean).join('، ');
+      syncWeigh(li, l.parts);
+      plan.classList.toggle('bad', !!any && (wrong || !!off));
     });
     if (sells) for (const box of $('[data-prices]').children) {
       const s = box.dataset.slug, before = now[s]?.perKg ?? 0, after = w.lines.some(x => x.slug === s && x.total) ? costAfter(now, w.lines.filter(x => x.total), w.extra, s) : 0;
@@ -83,7 +87,7 @@ export function entryForm(main, key) {
     if (priced) { $('[data-goods]').textContent = num(w.goods); $('[data-total]').innerHTML = money(w.total); $('[data-extra]').textContent = w.extra ? `کرایه و تخلیه به هر کیلو ${num(Math.round(w.extra))} تومان اضافه می‌کند.` : ''; }
     return w;
   };
-  const picker = goodsPicker($('[data-find]'), { wh: () => f.wh, onPick: (slug, size) => { f.lines.push({ slug, size, n: 0, g: 0, per: 'kg', price: 0, odd: [] }); clear(); drawLines(); ul.lastElementChild.querySelector('[data-qty]').focus(); } });
+  const picker = goodsPicker($('[data-find]'), { wh: () => f.wh, onPick: (slug, size) => { f.lines.push(blank(slug, size)); clear(); drawLines(); ul.lastElementChild.querySelector('[data-qty],[data-weigh]').focus(); } });
   personCard($('[data-person]'), 'suppliers', f, { onChange: () => { clear(); offer(); sync(); } });
   drawLines();
 
@@ -97,22 +101,22 @@ export function entryForm(main, key) {
     const l = lineOf(e.target); if (!l) return;
     const i = f.lines.indexOf(l);
     if (hit('[data-del]')) { f.lines.splice(i, 1); clear(); drawLines(); }
-    if (hit('[data-odd-add]')) { l.odd.push({ n: 1, w: l.size >= BAG_FROM ? l.size - 1000 : l.size }); drawLines(); [...ul.children[i].querySelectorAll('[data-on]')].at(-1).focus(); }
-    if (hit('[data-odd-del]')) { l.odd.splice(hit('[data-k]').dataset.k, 1); drawLines(); ul.children[i].querySelector('[data-odd-add]').focus(); }
+    if (weighClick(e, l.parts)) { clear(); sync(); }
   };
   main.oninput = e => {
-    const el = e.target, l = lineOf(el), odd = l?.odd[el.closest('[data-k]')?.dataset.k]; clear();
+    const el = e.target, l = lineOf(el); clear();
     if (el.matches('[data-their]')) f.theirNo = el.value.trim(); else if (el.matches('[data-note]')) f.note = el.value;
     else if (el.matches('[data-freight]')) f.freight = typedInt(el); else if (el.matches('[data-unload]')) f.unload = typedInt(el);
     else if (el.matches('[data-sell]')) { const s = el.closest('[data-slug]').dataset.slug; readPrice(el, bySlug[s], f.prices[s]); }
-    else if (l && el.matches('[data-qty]')) { if (l.size) l.n = typedInt(el); else l.g = Math.round(typed(el) * 1000); }
-    else if (l && el.matches('[data-price]')) l.price = typed(el); else if (odd && el.matches('[data-on]')) odd.n = typedInt(el); else if (odd && el.matches('[data-ow]')) odd.w = Math.round(typed(el) * 1000); else return;
+    else if (l && el.matches('[data-qty]')) l.n = typedInt(el);
+    else if (l && weighInput(e, l.parts)) ;
+    else if (l && el.matches('[data-price]')) l.price = typed(el); else return;
     sync();
   };
   main.onchange = e => {
     const el = e.target, l = lineOf(el), back = s => ul.children[f.lines.indexOf(l)].querySelector(s).focus();
     if (el.matches('[data-wh]')) { f.wh = el.value; picker.draw(); }
-    if (l && el.matches('[data-size]')) { const was = l.size; l.size = Number(el.value); l.odd = []; if (!was !== !l.size) { l.n = 0; l.g = 0; } if (l.per === 'unit') { l.per = 'kg'; l.price = 0; } drawLines(); back('[data-size]'); }
+    if (l && el.matches('[data-size]')) { const was = l.size; l.size = Number(el.value); l.parts = [0]; if (!was !== !l.size) l.n = 0; if (l.per === 'unit') { l.per = 'kg'; l.price = 0; } drawLines(); back('[data-size]'); }
     if (l && el.matches('[data-per]')) { l.per = el.value; sync(); }
   };
   main.onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input:not([type=radio])')) { e.preventDefault(); if (e.target.closest('[data-lines]')) picker.focus(); } };
@@ -121,8 +125,11 @@ export function entryForm(main, key) {
     const w = sync(), stop = (text, el) => { $('[data-msg]').textContent = text; el?.focus(); };
     const who = personProblem('suppliers', f.person); if (who) return stop(who, $('[data-person] input'));
     if (!f.lines.length) return stop('دست‌کم یک کالا اضافه کنید.', $('[data-search]'));
-    const bad = w.lines.findIndex(x => priced ? !x.ok : !x.g);
-    if (bad >= 0) return stop(`${w.lines[bad].g ? 'قیمت خرید' : 'تعداد یا وزن'} ${bySlug[f.lines[bad].slug].name} را بنویسید.`, ul.children[bad].querySelector(w.lines[bad].g ? '[data-price]' : '[data-qty]'));
+    const bad = w.lines.findIndex(x => x.off || (priced ? !x.ok : !x.g));
+    if (bad >= 0) {
+      const x = w.lines[bad], l = f.lines[bad], name = bySlug[l.slug].name, count = l.size && !(l.n > 0);
+      return stop(x.off ? `تعداد یا وزن ${name} درست نیست.` : `${x.g ? 'قیمت خرید' : count ? 'تعداد' : 'وزن'} ${name} را بنویسید.`, ul.children[bad].querySelector(x.off ? '[data-weigh]' : x.g ? '[data-price]' : count ? '[data-qty]' : '[data-weigh]'));
+    }
     if (!priced) return keepDraft('ذخیره شد. بعد از تکمیل قیمت و تأیید، به موجودی اضافه می‌شود.');
     if (Number.isNaN(f.freight) || Number.isNaN(f.unload)) return stop('کرایه و تخلیه را با عدد بنویسید.', $(Number.isNaN(f.freight) ? '[data-freight]' : '[data-unload]'));
     const wrong = sells && slugs().find(s => !pricesOk(f.prices[s]));

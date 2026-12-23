@@ -5,7 +5,7 @@
 //  queue -> firm (paid on the site, or confirmed by phone), waiting to be prepared and sent: "outgoing" stock
 //  sent  -> leaves the list of orders and becomes a stock document ('out') with the same number
 //  cancelled -> its goods are available again
-import { gramsOf, pick, LOOSE, BAG_FROM } from './core.js';
+import { gramsOf, pick, unit, weightOf, plausible, isBag, LOOSE } from './core.js';
 
 export const CART_MS = 15 * 60_000, REMIND_MS = 24 * 3_600_000;
 export const cartLive = (c, now) => c.until > now;
@@ -21,7 +21,12 @@ export const allHeld = (orders, carts, now, skip = null) => [
   ...carts.filter(c => cartLive(c, now) && c.id !== skip).flatMap(c => heldBy(c, 'temp')),
 ];
 
+/** Weight of a line as it was ordered; for bags by count, what is written on them. */
 export const orderedGrams = l => l.size ? l.size * l.n : l.g;
+/** Bags sold by count: they are charged for what they weigh, which is only known once they are on the scale. */
+export const byCount = l => isBag(l.size);
+/** A bag bought on the site is paid for in advance, so its written weight is owed in full: it becomes an order by weight. */
+export const siteLine = ({ slug, size, n }) => isBag(size) ? { slug, size: LOOSE, g: size * n, asked: { size, n } } : { slug, size, n };
 
 /** Picks goods for every line, so two lines of one product never count the same bag twice. `cellFor(slug)` gives what is free. */
 export function pickAll(lines, cellFor) {
@@ -30,27 +35,35 @@ export function pickAll(lines, cellFor) {
 }
 
 /**
- * Checks what the storekeeper chose for one line against the order. `cell` holds what is free and is changed.
- * `chosen` is { units, loose }. If more loose goods are needed than there are, bags are opened.
- * Gives { units, loose, opened, diff, bad }: diff > 0 means the parcel is still short.
+ * What really leaves for one line. `cell` holds what is free and is changed. `bags` are { [size]: count } and `g` is what they weigh together.
+ * Gives { units, loose, opened, g, bad }. For an order by weight `loose` completes it: positive is added from loose stock (opening bags if
+ * there is too little), negative is taken off the bags and put back. `bad`: number, empty (not weighed yet), odd (cannot be right), many, stock.
  */
-export function checkPick(cell, line, chosen) {
-  const ordered = orderedGrams(line), units = chosen.units.filter(u => u.n), out = { units, loose: chosen.loose, opened: [], diff: ordered - gramsOf(units, chosen.loose), bad: '' };
-  if (chosen.units.some(u => !Number.isInteger(u.n) || u.n < 0) || !(chosen.loose >= 0)) return { ...out, bad: 'number' };
-  for (const u of units) {
-    const hit = cell.units.find(x => x.size === u.size && x.w === u.w);
-    if (!hit || hit.n < u.n) return { ...out, bad: 'stock' };
-    hit.n -= u.n;
+export function ship(cell, line, { bags = {}, g = 0 } = {}) {
+  const none = bad => ({ units: [], loose: 0, opened: [], g: 0, bad });
+  if (line.size && !byCount(line)) { const { units, short } = pick(cell, line); return short ? none('stock') : { units, loose: 0, opened: [], g: gramsOf(units), bad: '' }; }
+  const want = Object.entries(byCount(line) ? { [line.size]: line.n } : bags).map(([s, n]) => [Number(s), n]).filter(([, n]) => n !== 0);
+  if (want.some(([, n]) => !Number.isInteger(n) || n < 0) || !(g >= 0)) return none('number');
+  const from = want.map(([size, n]) => [cell.units.find(u => u.size === size), n]);
+  if (from.some(([u, n]) => !u || u.n < n)) return none('stock');
+  if (want.length && !g) return none('empty');
+  // One weighing covers every size, so it is shared out by what each size should weigh.
+  const guess = from.map(([u, n]) => weightOf(u, n)), all = guess.reduce((a, b) => a + b, 0), units = [];
+  let rest = g;
+  from.forEach(([u, n], i) => { const w = i === from.length - 1 ? rest : Math.round(g * guess[i] / all); rest -= w; units.push(unit(u.size, n, w)); });
+  if (units.some(u => !plausible(u.size, u.n, u.g))) return none('odd');
+  from.forEach(([u, n], i) => { u.n -= n; u.g -= units[i].g; });
+  if (byCount(line)) return { units, loose: 0, opened: [], g, bad: '' };
+  const loose = line.g - (want.length ? g : 0), opened = [];
+  if (loose < 0 && -loose >= Math.min(...want.map(([size]) => size)) * .8) return none('many');
+  while (cell.loose < loose) {
+    const u = cell.units.find(x => x.n > 0 && isBag(x.size)); if (!u) return none('stock');
+    const w = weightOf(u, 1), same = opened.find(x => x.size === u.size);
+    u.n--; u.g -= w; cell.loose += w;
+    if (same) { same.n++; same.g += w; } else opened.push(unit(u.size, 1, w));
   }
-  while (cell.loose < chosen.loose) {
-    const bag = cell.units.find(u => u.n > 0 && u.size >= BAG_FROM);
-    if (!bag) return { ...out, bad: 'stock' };
-    bag.n--; cell.loose += bag.w;
-    const same = out.opened.find(x => x.size === bag.size && x.w === bag.w);
-    if (same) same.n++; else out.opened.push({ size: bag.size, w: bag.w, n: 1 });
-  }
-  cell.loose -= chosen.loose;
-  return out;
+  cell.loose -= loose;
+  return { units, loose, opened, g: line.g, bad: '' };
 }
 
 /** Share of the listed price that was really paid, after the discount on the whole invoice. */

@@ -1,14 +1,15 @@
 // Saved state of the demo panel. It lives in this browser only. On the real panel these calls go to a server,
 // which must own the products, the documents, the numbering, the stock check and the sign-in.
 import { replay } from './core.js';
-import { allHeld, cartLive, pickAll, CART_MS } from './orders-core.js';
+import { allHeld, cartLive, pickAll, siteLine, CART_MS } from './orders-core.js';
 import { figures, freeCell, hasDocs, usedSizes, withCodes, shortages } from './products-core.js';
 import { costs } from './buying-core.js';
 import { seed, warehouses } from './seed.js';
 import { allows, whsOf, sees } from './access-core.js';
 import { dropUnused } from './images.js';
+import { upgrade } from './upgrade.js';
 
-const KEY = 'pb.panel.v5', USER = 'pb.panel.user';
+const KEY = 'pb.panel.v6', OLD = 'pb.panel.v5', USER = 'pb.panel.user';
 const memory = {};
 const box = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)) ?? memory[k] ?? null; } catch { return memory[k] ?? null; } },
@@ -29,6 +30,7 @@ function share() {
 }
 function load() {
   state = box.get(KEY);
+  if (!state) { const old = box.get(OLD); if (old?.docs) try { state = upgrade(old); if (replay(state.docs)) { save(); localStorage.removeItem(OLD); } } catch { state = null; } }
   stock = state?.docs && state.products && replay(state.docs);
   if (!stock) { state = seed(); stock = replay(state.docs); save(); }
   // A state saved before products had a minimum stock gets the sample ones.
@@ -74,7 +76,8 @@ export const carts = () => state.carts.filter(c => cartLive(c, Date.now()));
 export const cartById = id => carts().find(c => c.id === id);
 export function dropCart(id) { state.carts = state.carts.filter(c => c.id !== id); save(); }
 /** Demo only: what the store will do through the server when a shopper starts to pay. Null when the goods are not there. */
-export function openCart(wanted, price) {
+export function openCart(asked, price) {
+  const wanted = asked.map(siteLine);
   const got = pickAll(wanted, slug => freeNow('main', slug));
   if (got.some(x => x.short)) return null;
   state.carts = [...carts(), { id: `cart-${Date.now().toString(36)}`, wh: 'main', until: Date.now() + CART_MS, lines: wanted.map((l, i) => { const { ordered, short, ...x } = got[i]; return { ...l, ...x, g: ordered, ...price(l, ordered) }; }) }];

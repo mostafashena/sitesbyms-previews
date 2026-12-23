@@ -10,7 +10,7 @@ import { copyProduct } from './product-form.js';
 import { editNames } from './names.js';
 import { startBulk, editMins, lastBulk } from './bulk.js';
 import { startEntry } from './entry-form.js';
-import { ic, seg, select, kilo, weight, num, fa, pic, frame, packName, bigWeight, contents, empty, pager, reasons, ago, time, esc, head, section, table, mainCell, stats, listPage, openRow } from './ui.js';
+import { ic, seg, select, kilo, weight, num, fa, pic, frame, packName, bigWeight, contents, changes, empty, pager, reasons, ago, time, esc, head, section, table, mainCell, stats, listPage, openRow } from './ui.js';
 
 const code = c => `<bdi class="code">${fa(esc(c))}</bdi>`;
 const status = p => !p.active ? '<em class="chip bad">غیرفعال</em>' : p.site ? '<em class="chip cash">در سایت</em>' : '<em class="chip">پنهان از سایت</em>';
@@ -85,7 +85,7 @@ export function productPage(main, slug) {
     const road = onRoad(docs()).filter(d => !seen.wh || d.to === seen.wh).map(d => [d, d.lines.filter(l => l.slug === slug).reduce((s, l) => s + gramsOf(l.units, l.loose), 0)]).filter(x => x[1]);
     const low = shortNow().find(x => x.p.slug === slug);
     $('[data-three]').innerHTML = (low ? `<button type="button" class="notice" data-low>${ic('triangle-alert')}موجودی در دسترس ${kilo(low.free)} است و از حداقل ${kilo(low.min)} کمتر شده.${can('in') ? `<span class="link">ثبت ورود</span>` : ''}</button>` : '') + stats(Object.entries(stocks).map(([k, [t, s]]) => [t, bigWeight(total[k]), s, k])) + road.map(([d, g]) => `<a class="notice" href="#/${d.id}">${ic('truck')}${kilo(g)} در راه ${warehouses[d.to]}، منتظر تأیید رسید${ic('chevron-left')}</a>`).join('');
-    const cell = (x, size) => !x?.g ? '۰' : size ? `${num(x.n)} عدد<small>${kilo(x.g)}</small>` : kilo(x.g);
+    const cell = (x, size) => !x?.g ? '۰' : size && !x.n ? `۰ عدد<small>${kilo(x.g)} اختلاف وزن</small>` : size ? `${num(x.n)} عدد<small>${kilo(x.g)}</small>` : kilo(x.g);
     const line = (k, size) => { const r = rows.get(size); return { off: size && !k.on, cells: [mainCell(size ? packName(size) : 'فله', code(k.code), '', frame(k.photo, p.tone)), ...Object.keys(stocks).map(f => cell(r?.[f], size)), !size ? '<em class="chip">حضوری و تلفنی</em>' : !k.on ? '<em class="chip bad">غیرفعال</em>' : k.site ? '<em class="chip cash">در سایت</em>' : '<em class="chip">پنهان از سایت</em>'] }; };
     $('[data-packs]').innerHTML = table([['بسته‌بندی'], ...threeCols, ['فروش', 'state']], [...[...p.packs].sort((a, b) => b.g - a.g).map(k => line(k, k.g)), line(p.loose, LOOSE)]);
 
@@ -93,7 +93,7 @@ export function productPage(main, slug) {
     seen.page = Math.max(0, Math.min(seen.page, pages - 1));
     $('[data-ledger]').innerHTML = !list.length ? empty('تراکنشی نیست') : table([['تراکنش'], ['مقدار', 'wide'], ['انبار'], ['ثبت‌کننده'], ['تاریخ'], ['تغییر', 'sum'], ['مانده', 'n']], list.slice(seen.page * 12, (seen.page + 1) * 12).map(({ d, l, change, left }) => {
       const kind = kindOf(d), bad = gramsOf(l.bad ?? [], l.badLoose ?? 0), kept = gramsOf(l.units, l.loose), open = d.type === 'open';
-      const what = d.type === 'pack' ? `${contents(l.units, l.loose)} به ${contents(l.made)}` : bad ? [kept ? contents(l.units, l.loose) : '', `${contents(l.bad, l.badLoose)} ضایعات`].filter(Boolean).join('، ') : d.type === 'fix' && !kept ? gramsOf(l.gone ?? [], l.goneLoose ?? 0) ? contents(l.gone, l.goneLoose) : 'فقط قیمت' : contents(l.units, l.loose);
+      const what = d.type === 'pack' ? `${contents(l.units, l.loose)} به ${contents(l.made)}` : bad ? [kept ? contents(l.units, l.loose) : '', `${contents(l.bad, l.badLoose)} ضایعات`].filter(Boolean).join('، ') : d.type === 'fix' ? changes(l.units, l.loose) || 'فقط قیمت' : contents(l.units, l.loose);
       const sub = d.party ?? (d.type === 'fix' && d.reason ? reasons[d.reason] : d.type === 'move' ? d.received ? 'رسیده' : 'در راه' : d.type === 'pack' ? 'تبدیل کیسه به بسته' : d.note ?? '');
       return { go: open ? '' : d.id, cells: [mainCell(open ? 'موجودی اول' : `${names[kind]} ${fa(d.no)}`, esc(sub), open ? '' : d.id, `<i class="tx ${kind}">${ic(icons[kind])}</i>`), what, d.type === 'move' ? `${warehouses[d.wh]} به ${warehouses[d.to]}` : warehouses[d.wh], esc(d.by), `${ago(d.at)}، ${time(d.at)}`, `<span class="${change > 0 ? 'plus' : change < 0 ? 'minus' : ''}">${change ? `<bdi dir="ltr">${change > 0 ? '+' : '−'}${num(Math.abs(change) / 1000)}</bdi>` : '۰'}</span>`, kilo(left)] }; })) + pager(seen.page, pages);
   };

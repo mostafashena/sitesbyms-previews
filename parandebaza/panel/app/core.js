@@ -3,42 +3,50 @@
 //  - Weights are whole grams and money is whole toman.
 //  - Stock is never typed in. It is the result of replaying documents in the order they were recorded:
 //    open (first stock), in (purchase), out (sale), move (transfer), back (return), fix (correction) and pack (repacking).
-//  - Every bag or pack is counted and also carries its real weight. A bag that was declared 50 kg but
-//    weighs 49 sits in its own group.
-//  - An ordered weight is charged and delivered in full. Bags are picked oldest first and the gap is
-//    filled from loose stock; if loose stock runs out, a bag is opened.
+//  - Bags are counted and weighed together, never one by one: a group holds how many there are and what they really
+//    weigh in all. A bag declared 50 kg may be 49 or 51, so the weight of some of them is an estimate until they are weighed.
+//    Small packs weigh what is written on them.
+//  - An order by weight is delivered to the gram: whole bags, then loose goods are added, or taken off and put back in loose stock.
+//    An order by bags is charged for what those bags weigh.
 //  - Goods in transit belong to no warehouse until the receiver confirms them.
 
 export const BAG_FROM = 20_000; // units of this declared weight or more are bags, smaller ones are packs
 export const LOOSE = 0;         // `size` of a line sold or bought by weight
 
-/** A group of equal units: declared size, real weight, count. */
-export const unit = (size, w, n) => ({ size, w, n });
-export const gramsOf = (units, loose = 0) => units.reduce((s, u) => s + u.w * u.n, loose);
+/** Units of one declared size: how many, and their real weight in all. */
+export const unit = (size, n, g = size * n) => ({ size, n, g });
+export const gramsOf = (units, loose = 0) => units.reduce((s, u) => s + u.g, loose);
 export const countOf = units => units.reduce((s, u) => s + u.n, 0);
+export const isBag = size => size >= BAG_FROM;
+/** Whether `n` bags of this size can weigh `g`: within a fifth of what is written on them. */
+export const plausible = (size, n, g) => n > 0 && Math.abs(g / n - size) <= size * .2;
+/** What `n` units out of a group probably weigh, from the average of the group. */
+export function weightOf(u, n) {
+  if (!isBag(u.size)) return u.size * n;
+  if (n === u.n && plausible(u.size, n, u.g)) return u.g;
+  return Math.round((plausible(u.size, u.n, u.g) ? u.g / u.n : u.size) * n / 100) * 100;
+}
 export const cost = (g, perKg) => Math.round(g * perKg / 1000);
 
 export const emptyCell = () => ({ units: [], loose: 0 });
 const copyCell = c => ({ units: c.units.map(u => ({ ...u })), loose: c.loose });
 
+/** Adds units and loose goods; a correction may carry negative ones. False if a count would go under zero. */
 function add(cell, units, loose = 0) {
   for (const u of units) {
-    if (!u.n) continue;
-    const hit = cell.units.find(x => x.size === u.size && x.w === u.w);
-    if (hit) hit.n += u.n; else cell.units.push({ ...u });
+    const hit = cell.units.find(x => x.size === u.size);
+    if (hit) { hit.n += u.n; hit.g += u.g; } else cell.units.push({ ...u });
   }
   cell.loose += loose;
+  // When the last bag has left, what the scales disagree on stays as a weight without bags, until a count settles it.
+  cell.units = cell.units.filter(u => u.n || u.g);
+  return cell.loose >= 0 && cell.units.every(u => u.n >= 0);
 }
 
-/** Takes exact units out of a cell. False if they are not there; the cell is then unchanged. */
+/** Takes units out of a cell. False if they are not there; the cell is then unchanged. Negative loose goods go back into loose stock. */
 function take(cell, units, loose = 0) {
-  if (cell.loose < loose) return false;
-  const hits = units.filter(u => u.n).map(u => [cell.units.find(x => x.size === u.size && x.w === u.w), u.n]);
-  if (hits.some(([h, n]) => !h || h.n < n)) return false;
-  for (const [h, n] of hits) h.n -= n;
-  cell.units = cell.units.filter(u => u.n);
-  cell.loose -= loose;
-  return true;
+  if (cell.loose < loose || units.some(u => u.n && (cell.units.find(x => x.size === u.size)?.n ?? 0) < u.n)) return false;
+  return add(cell, units.map(u => unit(u.size, -u.n, -u.g)), -loose);
 }
 
 /** Applies one document to `stock` ({ warehouse: { slug: cell } }). False if the stock does not allow it. */
@@ -64,12 +72,9 @@ export function apply(stock, doc) {
         if (doc.dir !== 'out') add(cell(doc.wh, l.slug), l.units, l.loose);
         else if (!take(cell(doc.wh, l.slug), l.units, l.loose)) return false;
         break;
-      case 'fix': {
-        const c = cell(doc.wh, l.slug);
-        if (!take(c, l.gone, l.goneLoose)) return false;
-        add(c, l.units, l.loose);
+      case 'fix': // the differences, so they may be negative
+        if (!add(cell(doc.wh, l.slug), l.units, l.loose)) return false;
         break;
-      }
       case 'pack': {
         const c = cell(doc.wh, l.slug);
         if (!take(c, l.units, l.loose)) return false;
@@ -99,54 +104,30 @@ export const cellGrams = c => gramsOf(c.units, c.loose);
 export const onRoad = docs => docs.filter(d => d.type === 'move' && !d.received);
 
 /**
- * Chooses what leaves the warehouse for one sale line. `line` is { size, n } for whole units or
- * { size: LOOSE, g } for an order by weight. `cell` is changed, so later lines cannot count the same bag twice.
+ * Plans what leaves the warehouse for one sale line. `line` is { size, n } for bags or packs by count, or
+ * { size: LOOSE, g } for an order by weight. Weights of bags are estimates. `cell` is changed, so later lines cannot count the same bag twice.
  */
 export function pick(cell, line) {
-  const ordered = line.size ? line.size * line.n : line.g;
   const units = [], opened = [];
-  let left = ordered;
-  const pull = (list, u, n) => {
-    const hit = list.find(x => x.size === u.size && x.w === u.w);
-    if (hit) hit.n += n; else list.push(unit(u.size, u.w, n));
-    u.n -= n;
-  };
-  if (line.size && line.size < BAG_FROM) {
-    // Small packs leave as whole packs of that size.
-    let n = line.n;
-    for (const u of cell.units) {
-      if (u.size !== line.size || !n) continue;
-      const k = Math.min(n, u.n);
-      if (k) { pull(units, u, k); n -= k; left -= k * u.w; }
-    }
-    cell.units = cell.units.filter(u => u.n);
-    return { units, loose: 0, opened, ordered, short: n * line.size };
+  const pull = (list, u, n) => { const g = weightOf(u, n), hit = list.find(x => x.size === u.size); if (hit) { hit.n += n; hit.g += g; } else list.push(unit(u.size, n, g)); u.n -= n; u.g -= g; return g; };
+  const done = (loose, short, ordered) => { cell.units = cell.units.filter(u => u.n); return { units, loose, opened, ordered, short }; };
+  if (line.size) {
+    const u = cell.units.find(x => x.size === line.size), n = Math.min(line.n, u?.n ?? 0), short = (line.n - n) * line.size;
+    if (n) pull(units, u, n);
+    return done(0, short, gramsOf(units) + short);
   }
-  const bags = cell.units.filter(u => u.size >= BAG_FROM);
-  // Asked for bags of one size: those first, then the others.
-  if (line.size) bags.sort((a, b) => (b.size === line.size) - (a.size === line.size));
-  for (const u of bags) {
-    const k = Math.min(u.n, Math.floor(left / u.w));
-    if (k > 0) { pull(units, u, k); left -= k * u.w; }
-  }
+  const bags = cell.units.filter(u => isBag(u.size));
+  let left = line.g;
+  // A bag that is only a little too heavy still counts: the excess is taken off and goes back to loose stock.
+  for (const u of bags) { const one = weightOf(u, 1), n = Math.min(u.n, Math.floor((left + one * .15) / one)); if (n > 0) left -= pull(units, u, n); }
   while (cell.loose < left) {
     const u = bags.find(b => b.n > 0);
     if (!u) break;
-    pull(opened, u, 1);
-    cell.loose += u.w;
+    cell.loose += pull(opened, u, 1);
   }
   const loose = Math.min(left, cell.loose);
   cell.loose -= loose;
-  cell.units = cell.units.filter(u => u.n);
-  return { units, loose, opened, ordered, short: left - loose };
-}
-
-/** Units of a purchase line: `n` of the declared size, of which `odd` ([{ w, n }]) weigh something else. */
-export function unitsIn(size, n, odd = []) {
-  const others = odd.filter(o => o.n > 0 && o.w > 0 && o.w !== size);
-  const rest = n - countOf(others);
-  if (rest < 0) return null;
-  return [...(rest ? [unit(size, size, rest)] : []), ...others.map(o => unit(size, o.w, o.n))];
+  return done(loose, left - loose, line.g);
 }
 
 export const docGrams = d => d.lines.reduce((s, l) => s + gramsOf(l.units, l.loose), 0);

@@ -14,7 +14,7 @@ export const MAX_PACK = 1_000_000; // one tonne; anything heavier is a typing sl
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export const usedSizes = (docs, slug) => new Set(docs.flatMap(d => d.lines).filter(l => l.slug === slug)
-  .flatMap(l => [...l.units, ...(l.made ?? []), ...(l.gone ?? []), ...(l.opened ?? []), ...(l.bad ?? [])].map(u => u.size)));
+  .flatMap(l => [...l.units, ...(l.made ?? []), ...(l.opened ?? []), ...(l.bad ?? [])].map(u => u.size)));
 export const hasDocs = (docs, slug) => docs.some(d => d.lines.some(l => l.slug === slug));
 
 /** The next free number for a product code. */
@@ -49,7 +49,7 @@ export function problems(p, list, docs, old = null) {
 }
 
 const none = () => ({ n: 0, g: 0 });
-const put = (to, u) => { to.n += u.n; to.g += u.n * u.w; };
+const put = (to, u) => { to.n += u.n; to.g += u.g; };
 
 /**
  * The three stock figures of a product, for each size and in total:
@@ -60,32 +60,45 @@ const put = (to, u) => { to.n += u.n; to.g += u.n * u.w; };
  */
 export function figures(stock, held, whs, slug) {
   const rows = new Map(), row = size => { if (!rows.has(size)) rows.set(size, { free: none(), temp: none(), out: none() }); return rows.get(size); };
+  row(LOOSE);
   for (const wh of whs) {
-    const c = cellOf(stock, wh, slug);
-    for (const u of c.units) put(row(u.size).free, u);
-    row(LOOSE).free.g += c.loose;
-  }
-  for (const h of held) {
-    if (h.slug !== slug || !whs.includes(h.wh)) continue;
-    for (const u of h.units) { put(row(u.size)[h.kind], u); put(row(u.size).free, { ...u, n: -u.n }); }
-    row(LOOSE)[h.kind].g += h.loose; row(LOOSE).free.g -= h.loose;
+    const kept = held.filter(h => h.slug === slug && h.wh === wh);
+    const { left, over } = without(cellOf(stock, wh, slug), kept);
+    for (const h of kept) { for (const u of h.units) put(row(u.size)[h.kind], u); row(LOOSE)[h.kind].g += h.loose; }
+    for (const u of left.units) put(row(u.size).free, u);
+    row(LOOSE).free.g += left.loose;
+    for (const o of over) row(o.size)[o.kind].g += o.g;
   }
   const total = { free: 0, temp: 0, out: 0 };
   for (const r of rows.values()) for (const k in total) total[k] += r[k].g;
   return { rows, total };
 }
 
+/**
+ * A cell without held goods. Held bags have an estimated weight: when every bag of a size is held, whatever the estimate missed
+ * belongs to them (`over`) and not to the available stock. `ok` is false if more is held than there is.
+ */
+function without(cell, kept) {
+  const left = { units: cell.units.map(u => ({ ...u })), loose: cell.loose }, last = new Map(); let ok = true;
+  for (const h of kept) {
+    for (const u of h.units) {
+      let hit = left.units.find(x => x.size === u.size);
+      if (!hit) left.units.push(hit = unit(u.size, 0));
+      if (hit.n < u.n) ok = false;
+      hit.n -= u.n; hit.g -= u.g; last.set(u.size, h.kind);
+    }
+    if (left.loose < h.loose) ok = false;
+    left.loose -= h.loose;
+  }
+  const over = left.units.filter(u => !u.n && u.g && last.has(u.size)).map(u => ({ size: u.size, g: u.g, kind: last.get(u.size) }));
+  left.units = left.units.filter(u => u.n || (u.g && !last.has(u.size)));
+  return { left, over, ok };
+}
+
 /** What may be sold or moved from one warehouse: its stock without held and sold goods. Null if more is held than there is. */
 export function freeCell(stock, held, wh, slug) {
-  const c = cellOf(stock, wh, slug), free = { units: c.units.map(u => unit(u.size, u.w, u.n)), loose: c.loose };
-  for (const h of held) {
-    if (h.slug !== slug || h.wh !== wh) continue;
-    for (const u of h.units) { const hit = free.units.find(x => x.size === u.size && x.w === u.w); if (!hit || hit.n < u.n) return null; hit.n -= u.n; }
-    if (free.loose < h.loose) return null;
-    free.loose -= h.loose;
-  }
-  free.units = free.units.filter(u => u.n);
-  return free;
+  const { left, ok } = without(cellOf(stock, wh, slug), held.filter(h => h.slug === slug && h.wh === wh));
+  return ok ? left : null;
 }
 
 /** The five kinds of transaction a product can have. Repacking is a correction: the goods stay, the sizes and the waste change. */
@@ -101,8 +114,8 @@ export function transactions(docs, slug, wh) {
     for (const l of d.lines) {
       if (l.slug !== slug || (wh && d.wh !== wh && !(d.type === 'move' && d.to === wh))) continue;
       if (wh && d.type === 'move' && d.to === wh && !d.received) continue;
-      const g = gramsOf(l.units, l.loose), gone = gramsOf(l.gone ?? [], l.goneLoose ?? 0);
-      const change = { open: g, in: g, out: -g, back: d.dir === 'out' ? -g : g, fix: g - gone, pack: gramsOf(l.made ?? [], l.madeLoose ?? 0) - g, move: !wh ? 0 : d.to === wh ? g : -g }[d.type];
+      const g = gramsOf(l.units, l.loose);
+      const change = { open: g, in: g, out: -g, back: d.dir === 'out' ? -g : g, fix: g, pack: gramsOf(l.made ?? [], l.madeLoose ?? 0) - g, move: !wh ? 0 : d.to === wh ? g : -g }[d.type];
       left += change;
       out.push({ d, l, change, left });
     }

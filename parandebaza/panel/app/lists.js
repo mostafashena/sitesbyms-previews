@@ -19,7 +19,7 @@ export function stateChip(d) {
   return docs().some(x => x.ref === d.id && x.type === 'back') ? chip('مرجوعی دارد') : chip(d.type === 'in' ? 'تأیید شده' : 'ارسال شده', 'cash');
 }
 export const route = d => `${warehouses[d.wh]} ${ic('arrow-left')} ${warehouses[d.to]}`;
-export const fixChange = l => gramsOf(l.units, l.loose) - gramsOf(l.gone ?? [], l.goneLoose ?? 0);
+export const fixChange = l => gramsOf(l.units, l.loose);
 export const signed = g => g ? `${g > 0 ? 'اضافه' : 'کم'} ${weight(Math.abs(g))}` : 'بدون تغییر وزن';
 const names = d => d.lines.map(l => esc(bySlug[l.slug]?.name ?? 'محصول حذف‌شده'));
 const goods = d => { const n = names(d); return n.slice(0, 2).join('، ') + (n.length > 2 ? ` و ${fa(n.length - 2)} کالای دیگر` : ''); };

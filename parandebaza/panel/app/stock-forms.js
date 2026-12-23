@@ -1,63 +1,75 @@
 // The three jobs inside the warehouses: transfer, correction after counting, and turning bags into packs.
 // They share one form; each says which fields a product has and what its line becomes.
 import { bySlug, warehouses, whIds, myWhs, stockNow, freeNow, record } from './data.js';
-import { cellOf, gramsOf, countOf, unit, BAG_FROM, LOOSE } from './core.js';
+import { cellOf, gramsOf, countOf, unit, weightOf, plausible, isBag, BAG_FROM, LOOSE } from './core.js';
 import { goodsPicker, packsOn } from './goods.js';
 import { signed } from './lists.js';
-import { seg, select, whSelect, amount, typed, typedInt, kilo, weight, num, fa, packName, contents, esc, toast, section, field, result, goodRow, goodsCard, formPage, groups, groupKey, reasons } from './ui.js';
+import { seg, select, whSelect, amount, typed, typedInt, kilo, weight, num, fa, packName, contents, changes, esc, toast, section, field, result, goodRow, goodsCard, formPage, groups, groupKey, reasons } from './ui.js';
 
 const small = p => p.packs.filter(k => k.on && k.g < BAG_FROM).sort((a, b) => b.g - a.g).map(k => k.g);
-/** The stock group for a chosen pack: its full-weight group if there is one, or the largest. */
-const groupFor = (cell, size) => { const list = groups(cell); if (size === LOOSE) return cell.loose ? 'loose' : list[0]?.[0] ?? ''; const same = list.filter(g => g[2]?.size === size); return (same.find(g => g[2].w === size) ?? same[0] ?? list[0])?.[0] ?? ''; };
-const inGroup = (cell, key) => key === 'loose' ? cell.loose : cell.units.find(u => groupKey(u) === key)?.n ?? 0;
+/** The stock group for a chosen pack, or the largest one. */
+const groupFor = (cell, size) => { const list = groups(cell); return size === LOOSE ? cell.loose ? 'loose' : list[0]?.[0] ?? '' : (list.find(g => g[2]?.size === size) ?? list[0])?.[0] ?? ''; };
+const unitIn = (cell, key) => cell.units.find(u => groupKey(u) === key) ?? unit(Number(key), 0);
+const inGroup = (cell, key) => key === 'loose' ? cell.loose : unitIn(cell, key).n;
 const takenBy = (lines, l) => lines.filter(x => x !== l && x.slug === l.slug && x.from === l.from).reduce((s, x) => s + (x.qty || 0), 0);
-const split = (key, qty) => { if (key === 'loose') return { units: [], loose: Math.round(qty * 1000) }; const [size, w] = key.split(':').map(Number); return { units: [unit(size, w, qty)], loose: 0 }; };
+const bagLine = l => l.from !== 'loose' && isBag(Number(l.from));
+/** Weight of the bags of a line: what was typed, or the average of the stock when nobody weighed them. */
+const bagsWeigh = (f, l) => l.g ?? (l.qty > 0 ? weightOf(unitIn(freeNow(f.wh, l.slug), l.from), l.qty) : 0);
+const split = (f, l) => l.from === 'loose' ? { units: [], loose: Math.round(l.qty * 1000) } : { units: [bagLine(l) ? unit(Number(l.from), l.qty, bagsWeigh(f, l)) : unit(Number(l.from), l.qty)], loose: 0 };
 const fine = l => l.qty > 0 && (l.from === 'loose' || Number.isInteger(l.qty));
-/** The "from" fields that a transfer and a repacking share. */
-const fromFields = (l, cell, word) => field(word, select('data-from', groups(cell).map(([k, t]) => [k, t]), l.from)) + field(l.from === 'loose' ? 'وزن' : 'تعداد', amount('data-qty', l.qty, l.from === 'loose' ? `از ${kilo(cell.loose)}` : `از ${num(inGroup(cell, l.from))}`, 'تعداد یا وزن'));
-const fromBad = (f, l) => { const c = freeNow(f.wh, l.slug); return !l.from ? `${bySlug[l.slug].name} در ${warehouses[f.wh]} موجود نیست.` : Number.isNaN(l.qty) || (l.qty > 0 && !fine(l)) ? 'عدد را درست بنویسید.' : split(l.from, (l.qty || 0) + takenBy(f.lines, l)).loose > c.loose || (l.from !== 'loose' && l.qty + takenBy(f.lines, l) > inGroup(c, l.from)) ? 'بیشتر از موجودی در دسترس است.' : ''; };
+/** The "from" fields that a transfer and a repacking share. Bags can be weighed; until then their average weight is used. */
+const fromFields = (l, cell, word) => field(word, select('data-from', groups(cell).map(([k, t]) => [k, t]), l.from)) + field(l.from === 'loose' ? 'وزن' : 'تعداد', amount('data-qty', l.qty, l.from === 'loose' ? `از ${kilo(cell.loose)}` : `از ${num(inGroup(cell, l.from))}`, 'تعداد یا وزن')) + (l.from && bagLine(l) ? field('وزن کل', amount('data-g', (l.g ?? 0) / 1000, 'کیلو', 'وزن کل کیسه‌ها به کیلو')) : '');
+const fromBad = (f, l) => {
+  const c = freeNow(f.wh, l.slug);
+  return !l.from ? `${bySlug[l.slug].name} در ${warehouses[f.wh]} موجود نیست.` : Number.isNaN(l.qty) || (l.qty > 0 && !fine(l)) || Number.isNaN(l.g) ? 'عدد را درست بنویسید.' : (l.from === 'loose' ? Math.round((l.qty + takenBy(f.lines, l)) * 1000) : l.qty + takenBy(f.lines, l)) > inGroup(c, l.from) ? 'بیشتر از موجودی در دسترس است.'
+    : l.qty > 0 && bagLine(l) && !plausible(Number(l.from), l.qty, bagsWeigh(f, l)) ? 'وزن با تعداد کیسه‌ها جور نیست.' : '';
+};
 
 const jobs = {
   move: {
     title: 'جابه‌جایی تازه', back: ['moves', 'جابه‌جایی'], save: 'ثبت خروج بار', done: 'بار از انبار خارج شد و در راه است',
-    note: f => `بعد از ثبت، بار «در راه» است. وقتی ${warehouses[f.to]} رسید را تأیید کند، به موجودی آن اضافه می‌شود.`,
+    note: f => `بعد از ثبت، بار «در راه» است. وقتی ${warehouses[f.to]} رسید را تأیید کند، به موجودی آن اضافه می‌شود. اگر کیسه‌ها را وزن نکنید، وزن میانگین انبار حساب می‌شود.`,
     top: f => section('مسیر', `<div class="inputs two">${field('از انبار', whSelect('data-wh', f.wh))}${field('به انبار', select('data-to', whIds.map(w => [w, warehouses[w]]), f.to))}</div>`),
     sum: [['وزن', 'data-g'], ['کیسه و بسته', 'data-n']],
-    start: (f, slug, size) => ({ slug, from: groupFor(freeNow(f.wh, slug), size), qty: 0 }),
-    fields: (f, l) => fromFields(l, freeNow(f.wh, l.slug), 'بسته‌بندی') + result('وزن', 'data-w'),
-    read: (f, l) => { const bad = fromBad(f, l), x = bad || !l.qty ? { units: [], loose: 0 } : split(l.from, l.qty), g = gramsOf(x.units, x.loose); return { bad, line: g ? { slug: l.slug, ...x } : null, out: { w: kilo(g) }, g, n: countOf(x.units) }; },
+    start: (f, slug, size) => ({ slug, from: groupFor(freeNow(f.wh, slug), size), qty: 0, g: null }),
+    fields: (f, l) => fromFields(l, freeNow(f.wh, l.slug), 'بسته‌بندی') + (bagLine(l) ? '' : result('وزن', 'data-w')),
+    read: (f, l) => { const bad = fromBad(f, l), x = bad || !l.qty ? { units: [], loose: 0 } : split(f, l), g = gramsOf(x.units, x.loose); return { bad, line: g ? { slug: l.slug, ...x } : null, out: { w: kilo(g) }, g, n: countOf(x.units) }; },
     doc: f => ({ to: f.to, received: null }),
   },
   pack: {
     title: 'تبدیل کیسه به بسته', back: ['packs', 'تبدیل کیسه به بسته'], save: 'ثبت تبدیل', done: 'تبدیل ثبت شد و موجودی به‌روز است', wh: 'در',
-    note: () => 'کیسه را باز می‌کنید و بسته کوچک پر می‌کنید. مثلاً یک کیسه ۵۰ کیلویی می‌شود ۹۸ بسته ۵۰۰ گرمی، و باقی‌مانده فله یا ضایعات است.',
+    note: () => 'کیسه را باز می‌کنید و بسته کوچک پر می‌کنید. مثلاً یک کیسه ۵۰ کیلویی می‌شود ۹۸ بسته ۵۰۰ گرمی، و باقی‌مانده فله یا ضایعات است. وزن کیسه را اگر ننویسید، میانگین انبار حساب می‌شود.',
     sizes: small, sum: [['باز شده', 'data-g'], ['بسته‌های پر شده', 'data-n'], ['برگشت به فله', 'data-rest'], ['ضایعات', 'data-waste']],
-    start: (f, slug, size) => { const c = freeNow(f.wh, slug), bag = groups(c).find(g => !g[2] || g[2].size >= BAG_FROM); return { slug, from: bag?.[0] ?? '', qty: 0, size: size || small(bySlug[slug])[0], made: 0, waste: 0 }; },
+    start: (f, slug, size) => { const c = freeNow(f.wh, slug), bag = groups(c).find(g => !g[2] || g[2].size >= BAG_FROM); return { slug, from: bag?.[0] ?? '', qty: 0, g: null, size: size || small(bySlug[slug])[0], made: 0, waste: 0 }; },
     fields: (f, l) => { const c = freeNow(f.wh, l.slug); return fromFields(l, { units: c.units.filter(u => u.size >= BAG_FROM), loose: c.loose }, 'باز کردن') + field('پر کردن در', select('data-size', small(bySlug[l.slug]).map(g => [g, packName(g)]), l.size)) + field('تعداد پر شده', amount('data-made', l.made, 'بسته', 'تعداد بسته پر شده')) + field('ضایعات', amount('data-waste', l.waste, 'کیلو', 'وزن ضایعات')); },
     read: (f, l) => {
-      const no = fromBad(f, l), x = no || !l.qty ? { units: [], loose: 0 } : split(l.from, l.qty), g = gramsOf(x.units, x.loose), made = (l.made || 0) * (l.size || 0), waste = Math.round((l.waste || 0) * 1000), rest = g - made - waste;
+      const no = fromBad(f, l), x = no || !l.qty ? { units: [], loose: 0 } : split(f, l), g = gramsOf(x.units, x.loose), made = (l.made || 0) * (l.size || 0), waste = Math.round((l.waste || 0) * 1000), rest = g - made - waste;
       const bad = no || (!l.size ? 'این محصول بسته کوچک ندارد. اول در صفحه محصول اضافه کنید.' : Number.isNaN(l.made) || Number.isNaN(l.waste) ? 'عدد را درست بنویسید.' : g && l.made && rest < 0 ? `بسته‌ها و ضایعات ${weight(-rest)} بیشتر از کالای باز شده است.` : '');
-      return { bad, line: !bad && g && l.made > 0 ? { slug: l.slug, ...x, made: [unit(l.size, l.size, l.made)], madeLoose: rest, waste } : null, g, n: l.made || 0, rest: Math.max(0, rest), waste, text: g && l.made > 0 && !bad ? `${contents(x.units, x.loose)} ← ${contents([unit(l.size, l.size, l.made)])}${rest ? `، ${weight(rest)} فله` : ''}${waste ? `، ${weight(waste)} ضایعات` : ''}` : '' };
+      return { bad, line: !bad && g && l.made > 0 ? { slug: l.slug, ...x, made: [unit(l.size, l.made)], madeLoose: rest, waste } : null, g, n: l.made || 0, rest: Math.max(0, rest), waste, text: g && l.made > 0 && !bad ? `${contents(x.units, x.loose)} ← ${contents([unit(l.size, l.made)])}${rest ? `، ${weight(rest)} فله` : ''}${waste ? `، ${weight(waste)} ضایعات` : ''}` : '' };
     },
     doc: () => ({}),
   },
   fix: {
     title: 'اصلاح تازه', back: ['fixes', 'اصلاح موجودی'], save: 'ثبت اصلاح', done: 'اصلاح ثبت شد و موجودی به‌روز است', wh: 'در',
-    note: () => 'برای هر بسته‌بندی، عددی را که واقعاً شمرده‌اید بنویسید. کالای فروخته‌شده‌ای که هنوز نرفته را هم بشمارید.',
+    note: () => 'عددی را که واقعاً شمرده‌اید بنویسید. برای کیسه‌ها، تعداد و وزن کل را می‌نویسید. کالای فروخته‌شده‌ای که هنوز نرفته را هم بشمارید.',
     sum: [['اختلاف', 'data-diff']],
-    start: (f, slug, size) => { const c = cellOf(stockNow(), f.wh, slug), key = groupFor(c, size); return { slug, from: size && !c.units.some(u => u.size === size) ? `new:${size}` : key || `new:${size || packsOn(bySlug[slug])[0]}`, w: size, count: null }; },
-    fields: (f, l) => { const c = cellOf(stockNow(), f.wh, l.slug), list = groups(c), isNew = l.from.startsWith('new:'); return field('بسته‌بندی', select('data-from', [...list.map(([k, t]) => [k, t]), ...(c.loose ? [] : [['loose', 'فله']]), ...bySlug[l.slug].packs.map(k => [`new:${k.g}`, `${packName(k.g)} با وزن دیگر`])], l.from)) + (isNew ? field('وزن واقعی هر عدد', amount('data-w', l.w / 1000, 'کیلو', 'وزن واقعی')) : result('در دفتر', 'data-book')) + field('شمارش واقعی', amount('data-count', l.count, l.from === 'loose' ? 'کیلو' : 'عدد', 'شمارش واقعی')) + result('اختلاف', 'data-change'); },
+    start: (f, slug, size) => ({ slug, from: size === LOOSE ? 'loose' : String(size), count: null, g: null }),
+    fields: (f, l) => {
+      const c = cellOf(stockNow(), f.wh, l.slug), sizes = [...new Set([...bySlug[l.slug].packs.map(k => k.g), ...c.units.map(u => u.size)])].sort((a, b) => b - a);
+      return field('بسته‌بندی', select('data-from', [...sizes.map(g => [String(g), packName(g)]), ['loose', 'فله']], l.from)) + result('در دفتر', 'data-book') + field('شمارش واقعی', amount('data-count', l.count, l.from === 'loose' ? 'کیلو' : 'عدد', 'شمارش واقعی')) + (bagLine(l) ? field('وزن کل واقعی', amount('data-g', (l.g ?? 0) / 1000, 'کیلو', 'وزن کل واقعی به کیلو')) : '') + result('اختلاف وزن', 'data-change');
+    },
     read: (f, l) => {
-      const c = cellOf(stockNow(), f.wh, l.slug), free = freeNow(f.wh, l.slug), isNew = l.from.startsWith('new:'), loose = l.from === 'loose', size = isNew ? Number(l.from.slice(4)) : 0;
-      const key = isNew ? groupKey({ size, w: l.w }) : l.from, book = isNew ? 0 : inGroup(c, key), text = { book: loose ? kilo(book) : num(book), change: '' };
-      if (l.count === null) return { out: text, bad: '', line: null, g: 0 };
+      const c = cellOf(stockNow(), f.wh, l.slug), free = freeNow(f.wh, l.slug), loose = l.from === 'loose', size = Number(l.from) || 0, was = loose ? null : unitIn(c, l.from), bag = bagLine(l);
+      const text = { book: loose ? kilo(c.loose) : bag ? `${num(was.n)}، ${kilo(was.g)}` : num(was.n), change: '' }, no = bad => ({ out: text, bad, line: null, g: 0 });
+      if (l.count === null) return no(l.g ? 'تعداد کیسه‌ها را هم بنویسید.' : '');
       const count = loose ? Math.round(l.count * 1000) : l.count;
-      if (!(count >= 0) || !Number.isInteger(count) || (isNew && !(l.w > 0))) return { out: text, bad: 'عدد را درست بنویسید.', line: null, g: 0 };
-      if (isNew && inGroup(c, key)) return { out: text, bad: 'این وزن در دفتر هست. همان را از فهرست انتخاب کنید.', line: null, g: 0 };
-      if (f.lines.some(x => x !== l && x.slug === l.slug && x.from === l.from && x.w === l.w)) return { out: text, bad: 'این بسته‌بندی دو بار آمده است.', line: null, g: 0 };
-      const by = count - book, [s, w] = loose ? [0, 0] : key.split(':').map(Number), units = n => loose ? [] : [unit(s, w, n)], g = loose ? by : by * w;
-      const line = by ? { slug: l.slug, units: by > 0 ? units(by) : [], loose: loose && by > 0 ? by : 0, gone: by < 0 ? units(-by) : [], goneLoose: loose && by < 0 ? -by : 0 } : null;
-      return { out: { ...text, change: by ? signed(g) : 'ندارد' }, bad: by < 0 && -by > inGroup(free, key) ? 'بخشی از این کالا فروخته شده یا در سبد خرید است. اول سفارش را لغو یا ارسال کنید.' : '', line, g, same: !by };
+      if (!(count >= 0) || !Number.isInteger(count) || Number.isNaN(l.g)) return no('عدد را درست بنویسید.');
+      if (f.lines.some(x => x !== l && x.slug === l.slug && x.from === l.from)) return no('این بسته‌بندی دو بار آمده است.');
+      // Bags that were counted but not weighed: the missing or extra ones are taken at the average weight.
+      const by = count - (loose ? c.loose : was.n), real = !bag ? count * size : !count ? 0 : l.g ?? (by ? was.g + Math.sign(by) * weightOf(was, Math.abs(by)) : was.g);
+      if (bag && count && !plausible(size, count, real)) return no(l.g === null ? 'وزن کل را هم بنویسید.' : 'وزن با تعداد کیسه‌ها جور نیست.');
+      const g = loose ? by : real - was.g, line = by || g ? { slug: l.slug, units: loose ? [] : [unit(size, by, g)], loose: loose ? by : 0 } : null;
+      return { out: { ...text, change: g ? signed(g) : 'ندارد' }, bad: by < 0 && -by > inGroup(free, l.from) ? 'بخشی از این کالا فروخته شده یا در سبد خرید است. اول سفارش را لغو یا ارسال کنید.' : '', line, g, same: !line, text: line && !loose ? changes(line.units) : '' };
     },
     extra: f => `<div class="f"><span>دلیل</span>${seg('reason', reasons, f.reason)}</div>`,
     doc: f => ({ reason: f.reason }),
@@ -77,7 +89,7 @@ export function stockForm(main, type) {
   const $ = s => main.querySelector(s), ul = $('[data-lines]'), clear = () => { $('[data-msg]').textContent = ''; };
   const sync = () => {
     const w = f.lines.map(l => job.read(f, l));
-    w.forEach((x, i) => { const li = ul.children[i], p = li.querySelector('[data-plan]'); for (const k in x.out) { const o = li.querySelector(`output[data-${k}]`); if (o) o.textContent = x.out[k]; } p.textContent = x.bad || x.text || ''; p.classList.toggle('bad', !!x.bad); });
+    w.forEach((x, i) => { const li = ul.children[i], p = li.querySelector('[data-plan]'); for (const k in x.out) { const o = li.querySelector(`output[data-${k}]`); if (o) o.textContent = x.out[k]; } const g = li.querySelector('[data-g]'), l = f.lines[i]; if (g) g.placeholder = l.qty > 0 ? num(bagsWeigh(f, { ...l, g: null }) / 1000) : '۰'; p.textContent = x.bad || x.text || ''; p.classList.toggle('bad', !!x.bad); });
     const all = k => w.reduce((s, x) => s + (x[k] || 0), 0), put = (a, t) => { const el = $(`.bill [data-${a}]`); if (el) el.textContent = t; };
     put('g', kilo(all('g'))); put('n', num(all('n'))); put('rest', kilo(all('rest'))); put('waste', kilo(all('waste'))); put('diff', signed(all('g')));
     return w;
@@ -86,14 +98,14 @@ export function stockForm(main, type) {
   const picker = goodsPicker($('[data-find]'), { wh: () => f.wh, sizes: job.sizes, onPick: (slug, size) => { f.lines.push(job.start(f, slug, size)); clear(); draw(); ul.lastElementChild.querySelector('[data-qty],[data-count]').focus(); } });
   draw();
   const lineOf = el => f.lines[el.closest('[data-i]')?.dataset.i];
-  const restart = () => { f.lines = f.lines.map(l => job.start(f, l.slug, l.size ?? (Number(l.from.split(':').at(-1)) || LOOSE))); };
+  const restart = () => { f.lines = f.lines.map(l => job.start(f, l.slug, l.size ?? (Number(l.from) || LOOSE))); };
   main.onclick = e => { const l = lineOf(e.target); if (l && e.target.closest('[data-del]')) { f.lines.splice(f.lines.indexOf(l), 1); clear(); draw(); } };
   main.oninput = e => {
     const el = e.target, l = lineOf(el); clear();
     if (el.matches('[data-note]')) { f.note = el.value; return; }
     if (!l) return;
     if (el.matches('[data-qty]')) l.qty = typed(el); else if (el.matches('[data-made]')) l.made = typedInt(el); else if (el.matches('[data-waste]')) l.waste = typed(el);
-    else if (el.matches('[data-w]')) l.w = Math.round(typed(el) * 1000); else if (el.matches('[data-count]')) l.count = el.value.trim() === '' ? null : typed(el); else return;
+    else if (el.matches('[data-g]')) l.g = el.value.trim() === '' ? null : Math.round(typed(el) * 1000); else if (el.matches('[data-count]')) l.count = el.value.trim() === '' ? null : typed(el); else return;
     sync();
   };
   main.onchange = e => {
@@ -101,7 +113,7 @@ export function stockForm(main, type) {
     if (el.name === 'reason') f.reason = el.value;
     if (el.matches('[data-wh]')) { const old = f.wh; f.wh = el.value; if (f.to === f.wh) f.to = old; restart(); stockForm(main, type); $('[data-wh]').focus(); }
     if (el.matches('[data-to]')) { f.to = el.value; if (f.to === f.wh) { f.wh = myWhs().find(w => w !== f.to) ?? f.wh; restart(); } stockForm(main, type); $('[data-to]').focus(); }
-    if (l && el.matches('[data-from]')) { l.from = el.value; if ('qty' in l) l.qty = 0; if ('count' in l) { l.count = null; l.w = l.from.startsWith('new:') ? Number(l.from.slice(4)) : 0; } draw(); ul.children[f.lines.indexOf(l)].querySelector('[data-from]').focus(); }
+    if (l && el.matches('[data-from]')) { l.from = el.value; l.g = null; if ('qty' in l) l.qty = 0; else l.count = null; draw(); ul.children[f.lines.indexOf(l)].querySelector('[data-from]').focus(); }
     if (l && el.matches('[data-size]')) { l.size = Number(el.value); sync(); }
   };
   main.onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input:not([type=radio])')) { e.preventDefault(); if (e.target.closest('[data-lines]')) picker.focus(); } };

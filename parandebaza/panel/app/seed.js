@@ -2,9 +2,9 @@
 // Everything goes through the same rules as real entries, so all pages agree with each other.
 import { products as catalog, BAG, kinds, birds } from '../../assets/catalog.js';
 import { withCodes, freeCell } from './products-core.js';
-import { allHeld, CART_MS, pickAll, paidShare } from './orders-core.js';
+import { allHeld, CART_MS, pickAll, paidShare, siteLine } from './orders-core.js';
 import { roles } from './access-core.js';
-import { apply, pick, cellOf, unit, unitsIn, gramsOf, cost, LOOSE } from './core.js';
+import { apply, pick, cellOf, unit, weightOf, gramsOf, cost, LOOSE } from './core.js';
 
 export const warehouses = { main: 'انبار مرکزی', two: 'انبار شماره ۲', shop: 'انبار فروشگاه' };
 const buyers = ['مرغداری مهر', 'پرنده‌فروشی سپهر', 'مرغداری آفتاب', 'فروشگاه دان بهار', 'مرغداری سبزدشت', 'پرنده‌سرای نغمه', 'عمده‌فروشی گندمک', 'مرغداری نیلوفر', 'خریدار حضوری'].map((name, i) => ({ id: `c${i + 1}`, name, phone: '', address: '' }));
@@ -62,10 +62,14 @@ export function seed(now = Date.now()) {
   const put = doc => { if (doc.at > now || !apply(stock, doc)) return false; docs.push({ id: `${doc.type}-${++last[doc.type]}`, no: last[doc.type], ...doc }); return true; };
 
   const from = s => ({ supplier: s.id, party: s.name }), to = c => ({ customer: c.id, party: c.name }), walkIn = buyers.at(-1);
+  /** A load of bags on the scale: each one is a little more or less than 50 kg. */
+  const load = n => unit(BAG, n, n * BAG + Math.round(n * int(-6, 4) / 10) * 1000);
+  /** `n` bags out of a warehouse at its average weight, or none if they are not there. */
+  const bagsFrom = (wh, slug, n) => { const u = cellOf(stock, wh, slug).units.find(x => x.size === BAG); return u && u.n > n ? unit(BAG, n, weightOf(u, n)) : null; };
   const smallPacks = p => p.packs.filter(k => k.g < BAG);
   for (const [wh, k] of [['main', 1], ['two', .45], ['shop', .1]]) {
     put({ type: 'open', wh, at: midnight - 46 * DAY, lines: products.map(p => ({ slug: p.slug, cost: buyPrice(p) + 700, loose: int(30, 90) * 1000,
-      units: [unit(BAG, BAG, Math.round(int(150, 330) * k)), unit(BAG, 49_000, int(1, 6)), ...smallPacks(p).map(x => unit(x.g, x.g, Math.round((wh === 'shop' ? 1 : .5) * int(80, 160))))] })) });
+      units: [load(Math.round(int(150, 330) * k)), ...smallPacks(p).map(x => unit(x.g, Math.round((wh === 'shop' ? 1 : .5) * int(80, 160))))] })) });
   }
 
   for (let d = 45; d >= 0; d--) {
@@ -78,7 +82,7 @@ export function seed(now = Date.now()) {
       if (!lines.length) lines.push(any(products));
       put({ type: 'in', wh: rnd() < .7 ? 'main' : 'two', at: d ? next() : Math.min(next(), now - 5 * 60_000), ...from(any(sellers)), theirNo: String(int(1000, 9999)), freight: int(6, 16) * 500_000, unload: int(2, 8) * 250_000,
         lines: lines.map(p => {
-          const n = int(2, 8) * 10, units = unitsIn(BAG, n, rnd() < .5 ? [{ w: 49_000, n: int(1, 4) }] : []), perKg = buyPrice(p) + int(-4, 4) * 100;
+          const n = int(2, 8) * 10, units = [load(n)], perKg = buyPrice(p) + int(-4, 4) * 100;
           return { slug: p.slug, size: BAG, n, per: 'kg', price: perKg, units, loose: 0, g: gramsOf(units), perKg, total: cost(gramsOf(units), perKg) };
         }) });
     }
@@ -90,6 +94,8 @@ export function seed(now = Date.now()) {
         const line = kind === 'bag' ? { size: BAG, n: big ? int(4, 24) : int(1, 3) }
           : kind === 'pack' ? { size: any(smallPacks(p)).g, n: int(2, 14) } : { size: LOOSE, g: big ? int(2, 12) * 100_000 : int(2, 30) * 1000 };
         const got = pick(cellOf(trial, wh, p.slug), line), perKg = sellPrice(p, line.size, got.ordered);
+        // Bags sold by count are weighed, and never weigh exactly their average.
+        if (kind === 'bag' && !got.short) { got.units[0].g += int(-2, 2) * line.n * 100; got.ordered = got.units[0].g; }
         return { slug: p.slug, ...line, units: got.units, loose: got.loose, opened: got.opened, short: got.short, g: got.ordered, perKg, total: cost(got.ordered, perKg) };
       });
       if (lines.some(l => l.short)) continue;
@@ -98,26 +104,27 @@ export function seed(now = Date.now()) {
         freight: big ? Math.ceil(kg * 1.5 / 10) * 10_000 : 0, off: 0, lines: lines.map(({ short, ...l }) => l) });
     }
     if (d % 6 === 1) {
-      const p = any(products);
-      put({ type: 'move', wh: 'main', to: d % 12 === 1 ? 'shop' : 'two', at: next(), received: d > 1 ? t + 5 * 3_600_000 : null, lines: [{ slug: p.slug, units: [unit(BAG, BAG, int(8, 20))], loose: 0 }] });
+      const p = any(products), u = bagsFrom('main', p.slug, int(8, 20));
+      if (u) put({ type: 'move', wh: 'main', to: d % 12 === 1 ? 'shop' : 'two', at: next(), received: d > 1 ? t + 5 * 3_600_000 : null, lines: [{ slug: p.slug, units: [u], loose: 0 }] });
     }
     if (d % 9 === 4) {
       const sale = docs.findLast(x => x.type === 'out' && x.lines.some(l => l.size && l.size < BAG && l.n > 1));
       if (sale) {
         const i = sale.lines.findIndex(l => l.size && l.size < BAG && l.n > 1), l = sale.lines[i], bad = int(0, 1);
         put({ type: 'back', dir: 'in', ref: sale.id, wh: sale.wh, at: next(), customer: sale.customer, party: sale.party, note: bad ? 'بسته پاره' : 'اشتباه در سفارش',
-          lines: [{ slug: l.slug, line: i, units: bad ? [] : [unit(l.size, l.size, 1)], loose: 0, bad: bad ? [unit(l.size, l.size, 1)] : [], badLoose: 0, perKg: l.perKg, total: Math.round(cost(l.size, l.perKg) * paidShare(sale)) }] });
+          lines: [{ slug: l.slug, line: i, units: bad ? [] : [unit(l.size, 1)], loose: 0, bad: bad ? [unit(l.size, 1)] : [], badLoose: 0, perKg: l.perKg, total: Math.round(cost(l.size, l.perKg) * paidShare(sale)) }] });
       }
       const buy = docs.findLast(x => x.type === 'in'), n = int(1, 3);
-      if (buy) { const l = buy.lines[0]; put({ type: 'back', dir: 'out', ref: buy.id, wh: buy.wh, at: next(), supplier: buy.supplier, party: buy.party, note: 'رطوبت بار', lines: [{ slug: l.slug, line: 0, units: [unit(BAG, BAG, n)], loose: 0, perKg: l.perKg, total: cost(n * BAG, l.perKg) }] }); }
+      const u = buy && bagsFrom(buy.wh, buy.lines[0].slug, n);
+      if (u) { const l = buy.lines[0]; put({ type: 'back', dir: 'out', ref: buy.id, wh: buy.wh, at: next(), supplier: buy.supplier, party: buy.party, note: 'رطوبت بار', lines: [{ slug: l.slug, line: 0, units: [u], loose: 0, perKg: l.perKg, total: cost(u.g, l.perKg) }] }); }
     }
     if (d % 8 === 3) {
-      const p = any(products), wh = any(['main', 'two', 'shop']), up = rnd() < .4;
-      put({ type: 'fix', wh, at: next(), reason: up ? 'count' : 'waste', note: up ? 'انبارگردانی' : 'کیسه پاره', lines: [{ slug: p.slug, units: [], loose: up ? int(5, 30) * 100 : 0, gone: up ? [] : [unit(BAG, BAG, 1)], goneLoose: 0 }] });
+      const p = any(products), wh = any(['main', 'two', 'shop']), up = rnd() < .4, u = bagsFrom(wh, p.slug, 1);
+      if (up || u) put({ type: 'fix', wh, at: next(), reason: up ? 'count' : 'waste', note: up ? 'انبارگردانی' : 'کیسه پاره', lines: [{ slug: p.slug, units: up ? [] : [unit(BAG, -1, -u.g)], loose: up ? int(5, 30) * 100 : 0 }] });
     }
     if (d % 5 === 2) {
-      const p = any(products), size = smallPacks(p).at(-1).g, waste = int(2, 9) * 100, n = Math.floor((BAG - waste) / size);
-      put({ type: 'pack', wh: 'shop', at: next(), lines: [{ slug: p.slug, units: [unit(BAG, BAG, 1)], loose: 0, made: [unit(size, size, n)], madeLoose: BAG - waste - n * size, waste }] });
+      const p = any(products), size = smallPacks(p).at(-1).g, waste = int(2, 9) * 100, u = bagsFrom('shop', p.slug, 1), n = u && Math.floor((u.g - waste) / size);
+      if (u) put({ type: 'pack', wh: 'shop', at: next(), lines: [{ slug: p.slug, units: [u], loose: 0, made: [unit(size, n)], madeLoose: u.g - waste - n * size, waste }] });
     }
   }
   // Orders on their way, one kept too long, one cancelled, and two open carts.
@@ -131,12 +138,12 @@ export function seed(now = Date.now()) {
   order('queue', 'site', 5, 1, [{ slug: budgie, size: 1_000, n: 12 }, { slug: canary, size: 500, n: 10 }], { address: 'نشانی نمونه' });
   order('queue', 'phone', 3.2, 0, [{ slug: white, size: LOOSE, g: 1_000_000 }], { freight: 1_500_000 });
   order('wait', 'phone', 1.5, 5, [{ slug: red, size: BAG, n: 3 }]);
-  order('queue', 'site', .4, 3, [{ slug: yellow, size: 200, n: 20 }, { slug: chick, size: BAG, n: 2 }], { address: 'نشانی نمونه' });
+  order('queue', 'site', .4, 3, [{ slug: yellow, size: 200, n: 20 }, siteLine({ slug: chick, size: BAG, n: 2 })], { address: 'نشانی نمونه' });
   carts.push({ id: 'cart-1', wh: 'main', until: now + CART_MS * .75, lines: fill([{ slug: white, size: 1_000, n: 5 }, { slug: canary, size: 200, n: 8 }]) });
-  carts.push({ id: 'cart-2', wh: 'main', until: now + CART_MS * .4, lines: fill([{ slug: red, size: BAG, n: 2 }]) });
+  carts.push({ id: 'cart-2', wh: 'main', until: now + CART_MS * .4, lines: fill([siteLine({ slug: red, size: BAG, n: 2 })]) });
   // The other varieties: opening stock in one or two warehouses, some of them sold out.
   const more = varieties(products);
-  docs.unshift(...Object.keys(warehouses).map((wh, w) => ({ id: `open-${++last.open}`, no: last.open, type: 'open', wh, at: docs[0].at, lines: more.filter((_, i) => i % 9 && (i + w) % 3).map((p, i) => ({ slug: p.slug, cost: buyPrice(p) + 700, loose: (i % 5) * 9000, units: [unit(BAG, BAG, 2 + (i * 5) % 14), ...smallPacks(p).map((k, j) => unit(k.g, k.g, 10 + (i * 3 + j * 11) % 50))] })) })));
+  docs.unshift(...Object.keys(warehouses).map((wh, w) => ({ id: `open-${++last.open}`, no: last.open, type: 'open', wh, at: docs[0].at, lines: more.filter((_, i) => i % 9 && (i + w) % 3).map((p, i) => ({ slug: p.slug, cost: buyPrice(p) + 700, loose: (i % 5) * 9000, units: [unit(BAG, 2 + (i * 5) % 14, (2 + (i * 5) % 14) * BAG + (i % 5 - 3) * 1000), ...smallPacks(p).map((k, j) => unit(k.g, 10 + (i * 3 + j * 11) % 50))] })) })));
   products.push(...more);
   // Minimum stock of some products, so the shortage warning has something to show.
   products.forEach((p, i) => { if (i < 10) p.min = i ? 5_000_000 : 15_000_000; else if (i % 40 === 12) p.min = 500_000; });

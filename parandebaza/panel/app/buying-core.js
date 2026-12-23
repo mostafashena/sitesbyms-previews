@@ -5,18 +5,20 @@
 //  - The cost price of a product is one weighted average per kilo. Only purchases and their corrections change it;
 //    sales, returns, transfers and waste move weight at the current average.
 //  - A confirmed purchase is never edited. A return ('back') or a correction ('fix') is a document of its own with `ref` to it.
-import { gramsOf, docGrams, docTotal, goodsTotal, unitsIn, cost } from './core.js';
+import { gramsOf, docGrams, docTotal, goodsTotal, unit, isBag, cost } from './core.js';
 
 export const extras = d => (d.freight || 0) + (d.unload || 0);
 /** Freight and unloading for each kilo of a purchase. */
 export const extraPerKg = d => { const g = docGrams(d); return g ? extras(d) / g * 1000 : 0; };
 
-/** Works out a purchase line from what was typed: { size, n | g, odd, per: 'kg' | 'unit', price }. Null when a number is missing or wrong. */
-export function buyLine({ size, n, g, odd = [], per, price }) {
+/**
+ * Works out a purchase line from what was typed: { size, n, g, per: 'kg' | 'unit', price }. For bags `g` is their weight in all, for loose
+ * goods the weight, and small packs weigh what is written on them. Null when a number is missing or wrong.
+ */
+export function buyLine({ size, n, g, per, price }) {
   const whole = x => Number.isInteger(x) && x > 0;
-  if (size ? !whole(n) || !odd.every(o => whole(o.n) && whole(o.w)) : !whole(g)) return null;
-  const units = size ? unitsIn(size, n, odd) : [], loose = size ? 0 : g;
-  if (!units) return null;
+  if (size && !whole(n) || (!size || isBag(size)) && !whole(g)) return null;
+  const units = size ? [isBag(size) ? unit(size, n, g) : unit(size, n)] : [], loose = size ? 0 : g;
   const real = gramsOf(units, loose), priced = price > 0;
   const total = !priced ? 0 : per === 'unit' && size ? Math.round(n * price) : cost(real, price);
   return { units, loose, g: real, total, perKg: priced ? total / real * 1000 : 0 };
@@ -38,11 +40,10 @@ export function costs(docs) {
         case 'back': c.g += d.dir === 'out' ? -g : g; break;
         case 'pack': c.g += gramsOf(l.made, l.madeLoose ?? 0) - g; break;
         case 'fix': {
-          const gone = gramsOf(l.gone ?? [], l.goneLoose ?? 0);
           // A wrong price is put right only for the kilos that are still here.
           if (l.priceBy && c.g > 0) c.perKg = Math.max(0, c.perKg + l.priceBy * Math.min(1, l.priceOn / c.g));
-          if (l.at) mix(c, g, l.at); else c.g += g;
-          c.g -= gone; break;
+          if (l.at && g > 0) mix(c, g, l.at); else c.g += g;
+          break;
         }
       }
     }
@@ -73,15 +74,17 @@ export const linked = (docs, id) => docs.filter(d => d.ref === id);
 
 /** What is left of each line of a purchase or a sale after its returns and corrections: [{ units, loose, perKg }]. */
 export function standing(docs, d) {
-  const lines = d.lines.map(l => ({ slug: l.slug, size: l.size, units: l.units.map(u => ({ ...u })), loose: l.loose, perKg: l.perKg }));
+  const lines = d.lines.map(l => ({ slug: l.slug, size: l.size, units: l.units.map(u => ({ ...u })), loose: Math.max(0, l.loose), perKg: l.perKg }));
+  // Goods taken off the bags to reach an exact weight never went to the customer.
+  d.lines.forEach((l, i) => { if (l.loose < 0) lines[i].units.at(-1).g += l.loose; });
   const move = (line, units, loose, sign) => {
-    for (const u of units ?? []) { const hit = line.units.find(x => x.size === u.size && x.w === u.w); if (hit) hit.n += sign * u.n; else line.units.push({ ...u, n: sign * u.n }); }
+    for (const u of units ?? []) { const hit = line.units.find(x => x.size === u.size); if (hit) { hit.n += sign * u.n; hit.g += sign * u.g; } else line.units.push(unit(u.size, sign * u.n, sign * u.g)); }
     line.loose += sign * (loose ?? 0);
   };
   for (const x of linked(docs, d.id)) for (const l of x.lines) {
     const line = lines[l.line];
     if (x.type === 'back') { move(line, l.units, l.loose, -1); move(line, l.bad, l.badLoose, -1); }
-    else { move(line, l.units, l.loose, 1); move(line, l.gone, l.goneLoose, -1); line.perKg += l.priceBy ?? 0; }
+    else { move(line, l.units, l.loose, 1); line.perKg += l.priceBy ?? 0; }
   }
   return lines;
 }
@@ -90,20 +93,17 @@ export function standing(docs, d) {
 export const netTotal = (docs, d) => docTotal(d) + linked(docs, d.id).reduce((s, x) => s + (x.type === 'back' ? -1 : 1) * goodsTotal(x), 0);
 
 /**
- * A correction line: what the purchase line should have been. `right` is { units: [{size, w, n}], loose, perKg }.
+ * A correction line: what the purchase line should have been. `right` is { units, loose, perKg }. Its units and
+ * loose goods are differences, so they may be negative.
  * Null when nothing changes.
  */
 export function fixLine(index, was, right, extra) {
-  const units = [], gone = [], groups = new Map();
-  for (const u of right.units) { const k = `${u.size}:${u.w}`; groups.set(k, { ...u, n: u.n + (groups.get(k)?.n ?? 0) }); }
-  for (const u of groups.values()) {
-    const n = u.n - (was.units.find(x => x.size === u.size && x.w === u.w)?.n ?? 0);
-    if (n) (n > 0 ? units : gone).push({ size: u.size, w: u.w, n: Math.abs(n) });
-  }
-  const more = right.loose - was.loose, priceBy = right.perKg - was.perKg;
-  if (!units.length && !gone.length && !more && Math.abs(priceBy) < .5) return null;
+  const units = [];
+  for (const u of right.units) { const old = was.units.find(x => x.size === u.size) ?? unit(u.size, 0), n = u.n - old.n, g = u.g - old.g; if (n || g) units.push(unit(u.size, n, g)); }
+  const loose = right.loose - was.loose, priceBy = right.perKg - was.perKg;
+  if (!units.length && !loose && Math.abs(priceBy) < .5) return null;
   const before = gramsOf(was.units, was.loose), after = gramsOf(right.units, right.loose);
-  return { slug: was.slug, line: index, units, loose: Math.max(0, more), gone, goneLoose: Math.max(0, -more), at: right.perKg + extra, priceBy, priceOn: before,
+  return { slug: was.slug, line: index, units, loose, at: right.perKg + extra, priceBy, priceOn: before,
     total: cost(after, right.perKg) - cost(before, was.perKg) };
 }
 

@@ -2,7 +2,7 @@
 import { carts, cartById, dropCart, openCart, addOrder, products, bySlug, mine, can } from './data.js';
 import { cost, docGrams, goodsTotal } from './core.js';
 import { sellPrice } from './seed.js';
-import { ic, num, fa, kilo, esc, packCount, section, table, mainCell, toast } from './ui.js';
+import { ic, num, fa, kilo, esc, orderedText, section, table, mainCell, toast } from './ui.js';
 
 const left = c => { const s = Math.max(0, Math.ceil((c.until - Date.now()) / 1000)); return fa(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`); };
 function sample() {
@@ -12,7 +12,7 @@ function sample() {
 }
 export function cartBox(box, onChange) {
   const list = carts().filter(mine), act = can('out');
-  box.innerHTML = section(`${ic('shopping-cart')}در سبد خرید سایت`, `${list.length ? table([['زمان مانده'], ['کالاها', 'wide'], ['وزن', 'n'], ['مبلغ (تومان)', 'sum'], ...(act ? [['آزمایش', 'act']] : [])], list.map(c => ({ cells: [mainCell(`<span data-left="${c.id}">${left(c)}</span>`), c.lines.map(l => `${packCount(l.size, l.n)} ${esc(bySlug[l.slug]?.name)}`).join('، '), kilo(docGrams(c)), num(goodsTotal(c)), ...(act ? [`<span class="pairbtn"><button type="button" class="btn soft small" data-cart="${c.id}" data-do="pay">پرداخت شد</button><button type="button" class="btn soft small" data-cart="${c.id}" data-do="drop">انصراف</button></span>`] : [])] }))) : ''}<p class="hint">کالای این سبدها تا ۱۵ دقیقه «موقت» است. فروشگاه هنوز به پنل وصل نیست، پس این سبدها نمونه است و دکمه‌هایش برای آزمایش.</p>`, act ? `<button type="button" class="link" data-try>${ic('plus')}سبد نمونه</button>` : '');
+  box.innerHTML = section(`${ic('shopping-cart')}در سبد خرید سایت`, `${list.length ? table([['زمان مانده'], ['کالاها', 'wide'], ['وزن', 'n'], ['مبلغ (تومان)', 'sum'], ...(act ? [['آزمایش', 'act']] : [])], list.map(c => ({ cells: [mainCell(`<span data-left="${c.id}">${left(c)}</span>`), c.lines.map(l => `${orderedText(l)} ${esc(bySlug[l.slug]?.name)}`).join('، '), kilo(docGrams(c)), num(goodsTotal(c)), ...(act ? [`<span class="pairbtn"><button type="button" class="btn soft small" data-cart="${c.id}" data-do="pay">پرداخت شد</button><button type="button" class="btn soft small" data-cart="${c.id}" data-do="drop">انصراف</button></span>`] : [])] }))) : ''}<p class="hint">کالای این سبدها تا ۱۵ دقیقه «موقت» است. فروشگاه هنوز به پنل وصل نیست، پس این سبدها نمونه است و دکمه‌هایش برای آزمایش.</p>`, act ? `<button type="button" class="link" data-try>${ic('plus')}سبد نمونه</button>` : '');
   box.onclick = e => {
     const b = e.target.closest('[data-cart]');
     if (!b && !e.target.closest('[data-try]')) return;

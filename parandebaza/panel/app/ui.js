@@ -1,7 +1,7 @@
 // Shared pieces of the panel: formatting, small widgets, dialogs.
 import { select } from './select.js';
 import { num, weight, packName, packCount, latin, readAmount, words } from '../../assets/format.js';
-import { BAG_FROM, countOf } from './core.js';
+import { BAG_FROM, countOf, isBag } from './core.js';
 import { bySlug, kinds, birds, warehouses, myWhs } from './data.js';
 import { ic } from './icons.js';
 import { src, isPack } from './images.js';
@@ -34,12 +34,18 @@ export const types = {
   open: { name: 'موجودی اول', verb: 'موجودی اول', icon: 'warehouse' },
 };
 
-/** "۱۸ کیسه ۵۰ کیلویی، ۲ کیسه ۴۹ کیلویی، ۲ کیلو فله" */
+/** "۲۰ کیسه ۵۰ کیلویی (۹۹۱ کیلو)، ۹ کیلو فله". Bags show their real weight when it is not the declared one. */
 export function contents(units, loose = 0) {
-  const parts = units.filter(u => u.n).map(u => packCount(u.w, u.n));
-  if (loose) parts.push(`${weight(loose)} فله`);
+  const parts = units.filter(u => u.n || u.g).map(u => !u.n ? `${kilo(u.g)} اختلاف وزن` : packCount(u.size, u.n) + (u.g !== u.n * u.size ? ` (${kilo(u.g)})` : ''));
+  if (loose > 0) parts.push(`${weight(loose)} فله`);
+  if (loose < 0) parts.push(`${weight(-loose)} برداشته و به فله برگشته`);
   return parts.join('، ') || 'چیزی انتخاب نشده';
 }
+const more = (n, text) => `${text(Math.abs(n))} ${n > 0 ? 'اضافه' : 'کم'}`;
+/** A correction in words: "۱ کیسه ۵۰ کیلویی کم (۴۹ کیلو)، ۵ کیلو فله اضافه". */
+export const changes = (units, loose = 0) => [...units.map(u => !u.n ? `${more(u.g, weight)} در وزن کیسه‌ها` : more(u.n, n => packCount(u.size, n)) + (!isBag(u.size) || u.g === u.n * u.size ? '' : u.g * u.n > 0 ? ` (${kilo(Math.abs(u.g))})` : ` و ${more(u.g, weight)} در وزن`)), loose ? more(loose, g => `${weight(g)} فله`) : ''].filter(Boolean).join('، ');
+/** An order line as the customer asked for it. */
+export const orderedText = l => l.asked ? packCount(l.asked.size, l.asked.n) : l.size ? packCount(l.size, l.n) : weight(l.g);
 export const bagsOf = c => countOf(c.units.filter(u => u.size >= BAG_FROM));
 export const packsOf = c => countOf(c.units.filter(u => u.size < BAG_FROM));
 
@@ -216,6 +222,6 @@ export const goodRow = (i, slug, { sub = '', fields, foot = '', drop = true }) =
 /** Every data entry page: cards on one side, the summary and the save button on the other. */
 export const formPage = ({ back, title, sub, cards, sum, extra = '', save, green = true, after = '' }) => `<form class="entry" novalidate>${head({ back, title, sub })}<div class="cols"><div>${cards}</div><aside class="card bill"><h2>خلاصه</h2><dl>${sum.map(([t, a, c = '']) => `<div class="${c}"><dt>${t}</dt><dd ${a}></dd></div>`).join('')}</dl>${extra}<p class="msg" role="alert" data-msg></p><button class="btn green wide" type="submit" data-submit>${save}</button>${after}</aside></div></form>`;
 export const goodsCard = (whLabel, wh, note = '') => section('کالاها', `<div data-find></div>${note ? `<p class="hint">${note}</p>` : ''}<ul class="goods" data-lines></ul>`, whLabel ? `<label class="inline">${whLabel}${whSelect('data-wh', wh)}</label>` : '');
-/** Stock groups of one product as options: every real weight apart, then loose. */
-export const groupKey = u => `${u.size}:${u.w}`;
-export const groups = cell => [...cell.units].filter(u => u.n).sort((a, b) => b.size - a.size || b.w - a.w).map(u => [groupKey(u), packName(u.w), u]).concat(cell.loose ? [['loose', 'فله', null]] : []);
+/** Stock groups of one product as options: one for each size, then loose. */
+export const groupKey = u => String(u.size);
+export const groups = cell => [...cell.units].filter(u => u.n > 0).sort((a, b) => b.size - a.size).map(u => [groupKey(u), packName(u.size), u]).concat(cell.loose ? [['loose', 'فله', null]] : []);

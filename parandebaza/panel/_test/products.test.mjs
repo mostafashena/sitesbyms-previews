@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { problems, withCodes, nextCode, figures, freeCell, transactions, kindOf, shortages } from '../app/products-core.js';
-import { replay, unit, cellGrams, cellOf } from '../app/core.js';
+import { replay, unit, gramsOf, cellGrams, cellOf } from '../app/core.js';
 import { allHeld } from '../app/orders-core.js';
 import { seed, warehouses } from '../app/seed.js';
 
@@ -33,20 +33,26 @@ test('a product on the site needs a photo and a size on the site', () => {
 });
 
 test('a size with transactions cannot be dropped or change weight', () => {
-  const old = make(), docs = [{ type: 'in', wh: 'a', lines: [{ slug: 'x', units: [unit(200, 200, 1)], loose: 0 }] }];
+  const old = make(), docs = [{ type: 'in', wh: 'a', lines: [{ slug: 'x', units: [unit(200, 1)], loose: 0 }] }];
   assert.deepEqual(problems(old, [old], docs, old), []);
   assert.deepEqual(fields(make({ packs: old.packs.filter(k => k.g !== 200) }), [old], docs, old), ['packs']);
   assert.deepEqual(problems(make({ packs: old.packs.filter(k => k.g === 200) }), [old], docs, old), []);
 });
 
 test('available, temporary and outgoing add up to what is in the warehouse', () => {
-  const stock = replay([{ type: 'in', wh: 'a', lines: [{ slug: 'x', units: [unit(50 * K, 50 * K, 10), unit(50 * K, 49 * K, 1)], loose: 5 * K }] }]);
-  const held = [{ kind: 'temp', wh: 'a', slug: 'x', units: [unit(50 * K, 50 * K, 2)], loose: 0 }, { kind: 'out', wh: 'a', slug: 'x', units: [unit(50 * K, 50 * K, 3)], loose: 1 * K }];
+  const stock = replay([{ type: 'in', wh: 'a', lines: [{ slug: 'x', units: [unit(50 * K, 11, 549 * K)], loose: 5 * K }] }]);
+  const held = [{ kind: 'temp', wh: 'a', slug: 'x', units: [unit(50 * K, 2)], loose: 0 }, { kind: 'out', wh: 'a', slug: 'x', units: [unit(50 * K, 3)], loose: 1 * K }];
   const { rows, total } = figures(stock, held, ['a'], 'x');
   assert.deepEqual(rows.get(50 * K), { free: { n: 6, g: 299 * K }, temp: { n: 2, g: 100 * K }, out: { n: 3, g: 150 * K } });
   assert.deepEqual(total, { free: 303 * K, temp: 100 * K, out: 151 * K });
   assert.equal(cellGrams(freeCell(stock, held, 'a', 'x')), 303 * K);
-  assert.equal(freeCell(stock, [{ ...held[0], units: [unit(50 * K, 50 * K, 11)] }], 'a', 'x'), null);
+  assert.equal(freeCell(stock, [{ ...held[0], units: [unit(50 * K, 12)] }], 'a', 'x'), null);
+});
+
+test('when every bag is held, their real weight is held too', () => {
+  const stock = { a: { x: { units: [unit(50 * K, 2, 99 * K)], loose: 0 } } }, held = [{ kind: 'out', wh: 'a', slug: 'x', units: [unit(50 * K, 2, 100 * K)], loose: 0 }];
+  assert.deepEqual(figures(stock, held, ['a'], 'x').total, { free: 0, temp: 0, out: 99 * K });
+  assert.deepEqual(freeCell(stock, held, 'a', 'x'), { units: [], loose: 0 });
 });
 
 test('sample products are sound and their transactions add up to the stock', () => {
@@ -60,7 +66,7 @@ test('sample products are sound and their transactions add up to the stock', () 
         assert.equal(tx.at(-1)?.left ?? 0, cellGrams(cellOf(stock, wh, p.slug)));
         assert.ok(freeCell(stock, held, wh, p.slug));
       }
-      const road = docs.filter(d => d.type === 'move' && !d.received).flatMap(d => d.lines).filter(l => l.slug === p.slug).reduce((s, l) => s + l.units.reduce((a, u) => a + u.w * u.n, 0), 0);
+      const road = docs.filter(d => d.type === 'move' && !d.received).flatMap(d => d.lines).filter(l => l.slug === p.slug).reduce((s, l) => s + gramsOf(l.units), 0);
       const t = figures(stock, held, whs, p.slug).total;
       assert.equal(transactions(docs, p.slug, null).at(-1)?.left ?? 0, t.free + t.temp + t.out + road);
     }
