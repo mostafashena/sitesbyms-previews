@@ -3,26 +3,44 @@ import { ic, root, toast, ask, esc, fullDate } from './ui.js';
 import { me, signIn, signOut, reset } from './data.js';
 import { dashboard } from './dashboard.js';
 import { invoices, invoice } from './invoices.js';
-import { invoiceForm } from './invoice-form.js';
-import { stockPage, productPage } from './stock.js';
-import { moves, moveForm, packs, packForm } from './moves.js';
+import { entryForm, dropEntry } from './entry-form.js';
+import { saleForm, dropSale } from './sale-form.js';
+import { prepare } from './prepare.js';
+import { amend } from './amend.js';
+import { fixes, fixForm, dropFix } from './fixes.js';
+import { personList, personPage } from './people.js';
+import { stockPage } from './stock.js';
+import { productList, productPage } from './products.js';
+import { productForm, dropDraft } from './product-form.js';
+import { ready } from './images.js';
+import { moves, moveForm, packs, packForm, dropMoves } from './moves.js';
 
 const app = document.getElementById('app');
 const menu = [
   ['', 'layout-dashboard', 'داشبورد'],
-  ['in', 'arrow-down-to-line', 'فاکتورهای خرید'],
-  ['out', 'arrow-up-from-line', 'فاکتورهای فروش'],
+  ['products', 'tag', 'محصولات'],
+  ['in', 'arrow-down-to-line', 'ورود کالا'],
+  ['out', 'arrow-up-from-line', 'خروج کالا'],
   ['stock', 'warehouse', 'انبار'],
   ['moves', 'arrow-left-right', 'جابه‌جایی'],
+  ['fixes', 'clipboard-check', 'اصلاح موجودی'],
   ['packs', 'package-open', 'بسته‌بندی'],
+  ['suppliers', 'handshake', 'تأمین‌کننده‌ها'],
+  ['customers', 'users', 'مشتری‌ها'],
 ];
 // address -> [title, page, menu item]
 const routes = [
   [/^$/, 'داشبورد', dashboard, ''],
-  [/^(in)$/, 'فاکتورهای خرید', invoices, 'in'], [/^(out)$/, 'فاکتورهای فروش', invoices, 'out'],
-  [/^(in)\/new$/, 'ورود کالا', invoiceForm, 'in'], [/^(out)\/new$/, 'خروج کالا', invoiceForm, 'out'],
+  [/^(in)$/, 'ورود کالا', invoices, 'in'], [/^(out)$/, 'خروج کالا', invoices, 'out'],
+  [/^in\/(new|draft-\w+)$/, 'فاکتور خرید', entryForm, 'in'], [/^out\/(new)$/, 'فروش حضوری و تلفنی', saleForm, 'out'],
+  [/^prepare\/(out-\d+)$/, 'آماده‌سازی و ارسال', prepare, 'out'],
+  [/^(back\/(?:in|out)-\d+|fix\/in-\d+)$/, 'مرجوعی و اصلاح', amend, null],
+  [/^(suppliers|customers)$/, 'تأمین‌کننده‌ها و مشتری‌ها', personList, null], [/^((?:suppliers|customers)\/\w+)$/, 'تأمین‌کننده‌ها و مشتری‌ها', personPage, null],
+  [/^fixes$/, 'اصلاح موجودی', fixes, 'fixes'], [/^fixes\/new$/, 'اصلاح تازه', fixForm, 'fixes'],
   [/^((?:in|out)-\d+)$/, 'فاکتور', invoice, null],
-  [/^stock$/, 'انبار', stockPage, 'stock'], [/^stock\/([\w-]+)$/, 'کالا', productPage, 'stock'],
+  [/^stock$/, 'انبار', stockPage, 'stock'],
+  [/^products$/, 'محصولات', productList, 'products'], [/^products\/(new)$/, 'محصول تازه', productForm, 'products'],
+  [/^products\/([\w-]+)\/edit$/, 'ویرایش محصول', productForm, 'products'], [/^products\/([\w-]+)$/, 'محصول', productPage, 'products'],
   [/^moves$/, 'جابه‌جایی بین انبارها', moves, 'moves'], [/^moves\/new$/, 'جابه‌جایی تازه', moveForm, 'moves'],
   [/^packs$/, 'بسته‌بندی', packs, 'packs'], [/^packs\/new$/, 'بسته‌بندی تازه', packForm, 'packs'],
 ];
@@ -72,7 +90,7 @@ function frame() {
   app.querySelector('.skip').onclick = e => { e.preventDefault(); document.getElementById('main').focus(); };
   app.querySelector('[data-out]').onclick = () => { signOut(); draw(); };
   app.querySelector('[data-reset]').onclick = async () => {
-    if (await ask('داده‌های نمونه برگردد؟', 'همه فاکتورها و جابه‌جایی‌هایی که در این مرورگر ثبت کرده‌اید پاک می‌شود.', 'پاک کردن و برگرداندن')) { reset(); location.hash = '#/'; draw(); toast('داده‌های نمونه برگشت'); }
+    if (await ask('داده‌های نمونه برگردد؟', 'همه محصول‌ها، فاکتورها و سفارش‌هایی که در این مرورگر ثبت کرده‌اید پاک می‌شود.', 'پاک کردن و برگرداندن')) { reset(); dropDraft(); dropEntry(); dropSale(); dropFix(); dropMoves(); location.hash = '#/'; draw(); toast('داده‌های نمونه برگشت'); }
   };
 }
 
@@ -87,7 +105,7 @@ function draw() {
   const main = document.getElementById('main');
   main.onclick = main.oninput = main.onchange = main.onsubmit = main.onkeydown = null;
   main.className = '';
-  const on = item ?? arg.split('-')[0];
+  const on = item ?? arg.match(/suppliers|customers|in|out/)[0];
   for (const a of app.querySelectorAll('.side nav a')) a.toggleAttribute('aria-current', a.dataset.r === on);
   app.querySelector('[data-title]').textContent = fullDate(Date.now());
   document.title = `${title} | پنل پرنده بازا`;
@@ -96,4 +114,4 @@ function draw() {
   shown = path;
 }
 addEventListener('hashchange', draw);
-draw();
+ready.then(draw);

@@ -5,12 +5,15 @@ import { kinds } from '../../assets/catalog.js';
 import { BAG_FROM, cellSum, cellGrams, countOf } from './core.js';
 import { products, bySlug, warehouses, whIds, stockNow } from './data.js';
 import { ic } from './icons.js';
+import { src, isPack } from './images.js';
 
 export { ic, num, weight, packName, packCount, readAmount, words, kinds };
 export const root = document.documentElement.dataset.root;
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const fa = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
-export const pic = (slug, kind = 'sack') => `<span class="pic ${bySlug[slug].tone}"><img src="${root}assets/img/p/${slug}-${kind}-s.webp" alt="" width="150" height="200"></span>`;
+/** One photo in its frame; without a photo, a camera sign. */
+export const frame = (ref, cls = '') => `<span class="pic ${cls}${isPack(ref) || !ref ? '' : ' fill'}">${src(ref) ? `<img src="${src(ref, true)}" alt="">` : ic('camera')}</span>`;
+export const pic = slug => frame(bySlug[slug].gallery[0], bySlug[slug].tone);
 
 const one = n => num(Math.round(n * 10) / 10);
 /** Splits a figure into value and unit, for large numerals. */
@@ -20,12 +23,15 @@ export const kilo = g => `${num(g / 1000)} کیلو`;
 export const money = t => `${num(t)} <small>تومان</small>`;
 export const figure = ([v, u]) => `<b>${v}</b> <span>${u}</span>`;
 
-export const pays = { cash: 'نقد', card: 'کارت و حواله', later: 'نسیه' };
+export const sources = { site: 'سایت', phone: 'تلفنی', shop: 'حضوری' };
+export const reasons = { waste: 'ضایعات', count: 'اشتباه شمارش', other: 'دلیل دیگر' };
 export const types = {
-  in: { name: 'فاکتور خرید', list: 'فاکتورهای خرید', verb: 'ورود', party: 'فروشنده', icon: 'arrow-down-to-line' },
-  out: { name: 'فاکتور فروش', list: 'فاکتورهای فروش', verb: 'خروج', party: 'خریدار', icon: 'arrow-up-from-line' },
+  in: { name: 'فاکتور خرید', list: 'ورود کالا', verb: 'ورود', party: 'تأمین‌کننده', icon: 'arrow-down-to-line' },
+  out: { name: 'فاکتور فروش', list: 'خروج کالا', verb: 'خروج', party: 'مشتری', icon: 'arrow-up-from-line' },
   move: { name: 'جابه‌جایی', verb: 'جابه‌جایی', icon: 'arrow-left-right' },
   pack: { name: 'بسته‌بندی', verb: 'بسته‌بندی', icon: 'package-open' },
+  back: { name: 'مرجوعی', verb: 'مرجوعی', icon: 'undo-2' },
+  fix: { name: 'اصلاح موجودی', verb: 'اصلاح', icon: 'pencil' },
   open: { name: 'موجودی اول', verb: 'موجودی اول', icon: 'warehouse' },
 };
 
@@ -105,7 +111,7 @@ export function toast(text, bad = false) {
   clearTimeout(timer); timer = setTimeout(() => t.classList.remove('on'), 4200);
 }
 
-function dialog(cls, html) {
+export function dialog(cls, html) {
   const d = document.createElement('dialog');
   d.className = cls; d.innerHTML = html;
   document.body.append(d);
@@ -129,8 +135,8 @@ export const choose = (wh, skip = []) => new Promise(done => {
   const input = d.querySelector('input[type=search]'), ul = d.querySelector('ul');
   const mark = () => { [...ul.children].forEach((li, i) => li.setAttribute('aria-selected', i === at)); const li = ul.children[at]; li?.scrollIntoView({ block: 'nearest' }); if (li?.id) input.setAttribute('aria-activedescendant', li.id); };
   const draw = () => {
-    found = search(products.filter(p => !kind || p.kind === kind), input.value).filter(p => !skip.includes(p.slug)); at = 0;
-    ul.innerHTML = found.map((p, i) => `<li role="option" id="o${i}" data-i="${i}">${pic(p.slug)}<div><b>${p.name}</b><small>${p.use}</small></div><em>${kilo(cellGrams(cellSum(stock, wh ? [wh] : whIds, p.slug)))}</em></li>`).join('') || `<li class="none">کالایی با این نام نیست</li>`;
+    found = search(products.filter(p => p.active).filter(p => !kind || p.kind === kind), input.value).filter(p => !skip.includes(p.slug)); at = 0;
+    ul.innerHTML = found.map((p, i) => `<li role="option" id="o${i}" data-i="${i}">${pic(p.slug)}<div><b>${esc(p.name)}</b><small>${fa(esc(p.code))}</small></div><em>${kilo(cellGrams(cellSum(stock, wh ? [wh] : whIds, p.slug)))}</em></li>`).join('') || `<li class="none">کالایی با این نام نیست</li>`;
     mark();
   };
   draw(); input.focus();

@@ -1,7 +1,7 @@
 // Transfers between warehouses, and repacking bags into small packs.
-import { bySlug, warehouses, whIds, stockNow, byDate, record, receive } from './data.js';
-import { cellOf, gramsOf, countOf, docGrams, unit, BAG_FROM } from './core.js';
-import { ic, whSelect, select, amount, typed, typedInt, kilo, weight, num, fa, pic, contents, packName, choose, toast, empty, pager, ago, time } from './ui.js';
+import { bySlug, warehouses, whIds, freeNow, byDate, record, receive } from './data.js';
+import { gramsOf, countOf, docGrams, unit, BAG_FROM } from './core.js';
+import { ic, whSelect, select, amount, typed, typedInt, kilo, weight, num, fa, pic, contents, packName, choose, toast, empty, pager, ago, time, esc } from './ui.js';
 
 const PER = 15;
 let movePage = 0, packPage = 0;
@@ -11,7 +11,7 @@ export function moves(main) {
   main.innerHTML = `<div class="head"><div><h1>جابه‌جایی</h1><p>بین انبارها، با وزن و تعداد</p></div><a class="btn green" href="#/moves/new">${ic('plus')}جابه‌جایی تازه</a></div>
     <ul class="trips">${all.slice(movePage * PER, (movePage + 1) * PER).map(d => `<li class="card${d.received ? '' : ' wait'}">
       <div class="way"><b>${warehouses[d.wh]}</b><i>${ic('truck')}</i><b>${warehouses[d.to]}</b></div>
-      <div class="load">${d.lines.map(l => `<p>${pic(l.slug)}<span><b>${bySlug[l.slug].name}، ${kilo(gramsOf(l.units, l.loose))}</b><small>${contents(l.units, l.loose)}</small></span></p>`).join('')}</div>
+      <div class="load">${d.lines.map(l => `<p>${pic(l.slug)}<span><b>${esc(bySlug[l.slug].name)}، ${kilo(gramsOf(l.units, l.loose))}</b><small>${contents(l.units, l.loose)}</small></span></p>`).join('')}</div>
       <div class="state"><small>ارسال ${ago(d.at)}، ${time(d.at)}</small>${d.received ? `<span class="chip cash">${ic('check')}رسید ${ago(d.received)}</span>` : `<button type="button" class="btn yellow" data-got="${d.id}">تأیید رسید</button>`}</div></li>`).join('') || empty('هنوز جابه‌جایی ثبت نشده')}</ul>${pager(movePage, pages)}`;
   main.onclick = e => {
     const g = e.target.closest('[data-got]'), p = e.target.closest('[data-page]');
@@ -23,7 +23,7 @@ export function moves(main) {
 let trip;
 export function moveForm(main) {
   trip ??= { wh: 'main', to: 'shop', lines: [] };
-  const f = trip, cell = l => cellOf(stockNow(), f.wh, l.slug);
+  const f = trip, cell = l => freeNow(f.wh, l.slug);
   const key = u => `${u.size}:${u.w}`;
   const read = l => ({ units: cell(l).units.map(u => unit(u.size, u.w, l.n[key(u)] || 0)).filter(u => u.n), loose: Math.round((l.loose || 0) * 1000) });
   const wrong = l => cell(l).units.some(u => { const n = l.n[key(u)] ?? 0; return !(n >= 0) || n > u.n; }) || !(l.loose >= 0) || Math.round(l.loose * 1000) > cell(l).loose;
@@ -38,7 +38,7 @@ export function moveForm(main) {
     $('[data-g]').textContent = kilo(all.reduce((s, r) => s + gramsOf(r.units, r.loose), 0)); $('[data-n]').textContent = num(all.reduce((s, r) => s + countOf(r.units), 0));
   };
   const draw = () => {
-    ul.innerHTML = f.lines.map((l, i) => { const c = cell(l); return `<li data-i="${i}">${pic(l.slug)}<div class="what"><b>${bySlug[l.slug].name}</b><small data-plan></small></div><button type="button" class="icon" data-del aria-label="حذف ${bySlug[l.slug].name}">${ic('trash-2')}</button>
+    ul.innerHTML = f.lines.map((l, i) => { const c = cell(l); return `<li data-i="${i}">${pic(l.slug)}<div class="what"><b>${esc(bySlug[l.slug].name)}</b><small data-plan></small></div><button type="button" class="icon" data-del aria-label="حذف ${esc(bySlug[l.slug].name)}">${ic('trash-2')}</button>
       <div class="picks">${[...c.units].sort((a, b) => b.size - a.size || b.w - a.w).map(u => `<label class="f">${packName(u.w)}${amount(`data-u="${key(u)}"`, l.n[key(u)], `از ${num(u.n)}`, packName(u.w))}</label>`).join('')}<label class="f">فله${amount('data-loose', l.loose, `از ${kilo(c.loose)}`, 'وزن فله به کیلو')}</label></div></li>`; }).join('');
     ul.hidden = !f.lines.length; sync();
   };
@@ -66,20 +66,21 @@ export function packs(main) {
   const all = byDate(['pack']), pages = Math.ceil(all.length / PER); packPage = Math.max(0, Math.min(packPage, pages - 1));
   main.innerHTML = `<div class="head"><div><h1>بسته‌بندی</h1><p>باز کردن کیسه و پر کردن بسته، با افت وزن</p></div><a class="btn green" href="#/packs/new">${ic('plus')}بسته‌بندی تازه</a></div>
     <ul class="trips">${all.slice(packPage * PER, (packPage + 1) * PER).map(d => d.lines.map(l => `<li class="card">
-      <div class="load"><p>${pic(l.slug)}<span><b>${bySlug[l.slug].name}</b><small>${warehouses[d.wh]}، ${ago(d.at)} ${time(d.at)}</small></span></p></div>
+      <div class="load"><p>${pic(l.slug)}<span><b>${esc(bySlug[l.slug].name)}</b><small>${warehouses[d.wh]}، ${ago(d.at)} ${time(d.at)}</small></span></p></div>
       <div class="turn"><span>${contents(l.units, l.loose)}</span>${ic('arrow-left')}<span><b>${contents(l.made)}</b>${l.madeLoose ? `<small>${weight(l.madeLoose)} برگشت به فله</small>` : ''}</span></div>
       <div class="state">${l.waste ? `<span class="chip bad">افت ${weight(l.waste)}</span>` : '<span class="chip cash">بدون افت</span>'}</div></li>`).join('')).join('') || empty('هنوز بسته‌بندی ثبت نشده')}</ul>${pager(packPage, pages)}`;
   main.onclick = e => { const p = e.target.closest('[data-page]'); if (p) { packPage = Number(p.dataset.page); packs(main); scrollTo(0, 0); } };
 }
 
 let job;
+export const dropMoves = () => { trip = job = null; };
 export function packForm(main) {
   job ??= { wh: 'shop', slug: null, from: null, n: 1, size: null, made: 0, waste: 0 };
-  const f = job, c = f.slug && cellOf(stockNow(), f.wh, f.slug);
+  const f = job, c = f.slug && freeNow(f.wh, f.slug);
   const bags = c ? c.units.filter(u => u.size >= BAG_FROM && u.n) : [];
   const sources = c ? [...bags.map(u => [`${u.size}:${u.w}`, `${packName(u.w)} (${num(u.n)} موجود)`]), ...(c.loose ? [['loose', `فله (${kilo(c.loose)} موجود)`]] : [])] : [];
   if (!sources.some(s => s[0] === f.from)) f.from = sources[0]?.[0] ?? null;
-  const sizes = f.slug ? bySlug[f.slug].packs.map(k => k.g).filter(g => g < BAG_FROM) : [];
+  const sizes = f.slug ? bySlug[f.slug].packs.filter(k => k.on).map(k => k.g).filter(g => g < BAG_FROM) : [];
   if (!sizes.includes(f.size)) f.size = sizes.at(-1) ?? null;
   const u = bags.find(x => `${x.size}:${x.w}` === f.from), loose = f.from === 'loose';
   const sum = () => {
@@ -89,7 +90,7 @@ export function packForm(main) {
   };
   main.innerHTML = `<form class="entry" novalidate><div class="head"><div><a class="back" href="#/packs">${ic('chevron-right')}بسته‌بندی‌ها</a><h1>بسته‌بندی تازه</h1></div></div>
     <div class="cols"><section class="card fields pack"><label class="f">انبار${whSelect('data-wh', f.wh)}</label>
-      <div class="f">کالا<button type="button" class="field-btn" data-choose>${f.slug ? `<span>${bySlug[f.slug].name}</span>` : '<span class="ph">انتخاب کالا</span>'}${ic('chevron-down')}</button></div>
+      <div class="f">کالا<button type="button" class="field-btn" data-choose>${f.slug ? `<span>${esc(bySlug[f.slug].name)}</span>` : '<span class="ph">انتخاب کالا</span>'}${ic('chevron-down')}</button></div>
       ${!f.slug ? '' : !sources.length ? `<p class="msg wide">کیسه یا فله این کالا در ${warehouses[f.wh]} نیست.</p>` : `<label class="f">برداشت از${select('data-from', sources, f.from)}</label><label class="f">${loose ? 'وزن برداشت' : 'تعداد کیسه'}${amount('data-n', f.n, loose ? 'کیلو' : 'کیسه', 'مقدار برداشت')}</label>
       <label class="f">پر کردن در${select('data-size', sizes.map(g => [g, packName(g)]), f.size)}</label><label class="f">تعداد پر شده${amount('data-made', f.made, 'بسته', 'تعداد بسته پر شده')}</label>
       <label class="f">افت${amount('data-waste', f.waste, 'کیلو', 'افت وزن')}</label>`}</section>

@@ -2,7 +2,7 @@
 //
 //  - Weights are whole grams and money is whole toman.
 //  - Stock is never typed in. It is the result of replaying documents in the order they were recorded:
-//    open (first stock), in (purchase), out (sale), move (transfer) and pack (repacking).
+//    open (first stock), in (purchase), out (sale), move (transfer), back (return), fix (correction) and pack (repacking).
 //  - Every bag or pack is counted and also carries its real weight. A bag that was declared 50 kg but
 //    weighs 49 sits in its own group.
 //  - An ordered weight is charged and delivered in full. Bags are picked oldest first and the gap is
@@ -44,7 +44,6 @@ function take(cell, units, loose = 0) {
 /** Applies one document to `stock` ({ warehouse: { slug: cell } }). False if the stock does not allow it. */
 export function apply(stock, doc) {
   const cell = (wh, slug) => (stock[wh] ??= {})[slug] ??= emptyCell();
-  if (doc.void) return true;
   for (const l of doc.lines) {
     switch (doc.type) {
       case 'open': case 'in':
@@ -61,6 +60,16 @@ export function apply(stock, doc) {
         if (!take(cell(doc.wh, l.slug), l.units, l.loose)) return false;
         if (doc.received) add(cell(doc.to, l.slug), l.units, l.loose);
         break;
+      case 'back': // from a customer into stock, or out of it to a supplier
+        if (doc.dir !== 'out') add(cell(doc.wh, l.slug), l.units, l.loose);
+        else if (!take(cell(doc.wh, l.slug), l.units, l.loose)) return false;
+        break;
+      case 'fix': {
+        const c = cell(doc.wh, l.slug);
+        if (!take(c, l.gone, l.goneLoose)) return false;
+        add(c, l.units, l.loose);
+        break;
+      }
       case 'pack': {
         const c = cell(doc.wh, l.slug);
         if (!take(c, l.units, l.loose)) return false;
@@ -87,7 +96,7 @@ export function cellSum(stock, whs, slug) {
 export const cellGrams = c => gramsOf(c.units, c.loose);
 
 /** Grams on the road: sent, not yet received. */
-export const onRoad = docs => docs.filter(d => d.type === 'move' && !d.received && !d.void);
+export const onRoad = docs => docs.filter(d => d.type === 'move' && !d.received);
 
 /**
  * Chooses what leaves the warehouse for one sale line. `line` is { size, n } for whole units or
@@ -140,22 +149,6 @@ export function unitsIn(size, n, odd = []) {
   return [...(rest ? [unit(size, size, rest)] : []), ...others.map(o => unit(size, o.w, o.n))];
 }
 
-/** Grams a document line puts in (+) or takes out (-) of `wh`. */
-export function lineMove(doc, l, wh) {
-  if (doc.void) return 0;
-  const g = gramsOf(l.units, l.loose);
-  switch (doc.type) {
-    case 'open': case 'in': return doc.wh === wh ? g : 0;
-    case 'out': return doc.wh === wh ? -g : 0;
-    case 'move': return doc.wh === wh ? -g : doc.to === wh && doc.received ? g : 0;
-    case 'pack': return doc.wh === wh ? gramsOf(l.made, l.madeLoose ?? 0) - g : 0;
-  }
-  return 0;
-}
-
 export const docGrams = d => d.lines.reduce((s, l) => s + gramsOf(l.units, l.loose), 0);
 export const goodsTotal = d => d.lines.reduce((s, l) => s + (l.total ?? 0), 0);
-export const docTotal = d => goodsTotal(d) + (d.freight ?? 0) - (d.off ?? 0);
-
-/** True if the books still work without this document, so it can be cancelled. */
-export const canVoid = (docs, id) => replay(docs.map(d => d.id === id ? { ...d, void: true } : d)) !== null;
+export const docTotal = d => goodsTotal(d) + (d.freight ?? 0) + (d.unload ?? 0) - (d.off ?? 0);

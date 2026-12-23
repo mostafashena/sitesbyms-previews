@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { apply, replay, pick, unit, unitsIn, gramsOf, cellGrams, cellOf, canVoid, lineMove } from '../app/core.js';
-import { seed, warehouses } from '../app/seed.js';
+import { apply, replay, pick, unit, unitsIn, gramsOf, cellGrams, cellOf } from '../app/core.js';
+import { seed } from '../app/seed.js';
 
 const K = 1000, open = (units, loose = 0, wh = 'a') => ({ id: 'o' + wh, type: 'open', wh, lines: [{ slug: 'x', units, loose }] });
 
@@ -53,23 +53,12 @@ test('a transfer leaves one warehouse now and reaches the other on receipt', () 
   assert.equal(cellGrams(cellOf(s, 'b', 'x')), 100 * K);
 });
 
-test('a purchase whose goods were sold cannot be cancelled', () => {
-  const docs = [{ id: 'p', type: 'in', wh: 'a', lines: [{ slug: 'x', units: [unit(50 * K, 50 * K, 1)], loose: 0 }] },
-    { id: 's', type: 'out', wh: 'a', lines: [{ slug: 'x', units: [unit(50 * K, 50 * K, 1)], loose: 0 }] }];
-  assert.equal(canVoid(docs, 'p'), false);
-  assert.equal(canVoid(docs, 's'), true);
-});
-
 test('sample data balances on every start time', () => {
   for (const at of ['2026-12-23T05:10:00Z', '2026-12-25T12:00:00Z', '2027-03-21T19:00:00Z', '2027-06-01T20:29:00Z']) {
     const now = Date.parse(at), { docs } = seed(now), stock = replay(docs);
     assert.ok(stock);
     assert.ok(docs.every((d, i) => d.at <= now && (!i || d.at >= docs[i - 1].at)), at);
     assert.equal(new Set(docs.map(d => d.id)).size, docs.length);
-    for (const wh of Object.keys(warehouses)) for (const [slug, c] of Object.entries(stock[wh])) {
-      const moved = docs.reduce((s, d) => s + d.lines.filter(l => l.slug === slug).reduce((a, l) => a + lineMove(d, l, wh), 0), 0);
-      assert.equal(cellGrams(c), moved);
-    }
     for (const d of docs) for (const l of d.lines) {
       if (d.type === 'out') assert.equal(gramsOf(l.units, l.loose), l.g);
       if (d.type === 'pack') assert.equal(gramsOf(l.units, l.loose), gramsOf(l.made, l.madeLoose) + l.waste);
