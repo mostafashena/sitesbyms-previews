@@ -55,6 +55,13 @@ export const products = [
     stock: { bags: bags([50_000, 210]), loose: 80_000, packs: { 1000: 100, 5000: 60 } } },
 ];
 
+// Sample delivery rates in toman: a base price that covers the first `free` kilos, then a price per kilo.
+export const delivery = {
+  freight: { name: 'باربری', base: 90_000, free: 0, perKg: 1_500 },
+  city: { name: 'ارسال شهری', base: 120_000, free: 100, perKg: 800 },
+  pickup: { name: 'تحویل از انبار', base: 0, free: 0, perKg: 0 },
+};
+
 export const kinds = { millet: 'ارزن', mix: 'مخلوط پرندگان', feed: 'دان مرغ' };
 // photo: the picture on the home page; at: which part of it to keep when it is cropped
 export const birds = {

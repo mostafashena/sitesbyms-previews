@@ -12,6 +12,8 @@ Static storefront in Persian: landing, product list with search and filters, pro
 | `assets/views.js` | Markup shared by the generator and the browser |
 | `assets/app.js` | Page behaviour and saved state |
 | `assets/store.css` | Styles |
+| `_src/descriptions.mjs` | Long product descriptions |
+| `_src/grains.mjs` | Draws the grain pattern tiles from the brand book |
 | `_src/articles.mjs` | Magazine articles, with their sources |
 | `_src/templates.mjs`, `_src/build.mjs` | Page templates and the generator |
 
@@ -29,6 +31,10 @@ Product pictures are `assets/img/p/<slug>-<view>.webp`, plus a small `-s` copy. 
 - The ordered weight is charged and delivered in full. Bags are picked oldest first by real weight, and any gap is filled from loose stock at the same price per kilo.
 - If loose stock runs out, a bag is opened and its weight moves to loose.
 - Price per kilo changes at 50 kg and 500 kg, counting all bags and kilos of one product in the cart. Small packs have their own price.
+
+## Delivery
+
+The final amount includes delivery. The rates in `catalog.js` (`delivery`) are samples: a base price plus a price per kilo.
 
 ## Stock hold
 

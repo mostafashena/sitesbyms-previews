@@ -4,7 +4,7 @@
 //  - Real bags may weigh less than declared. Bags are picked oldest first and the gap is filled from loose stock.
 //  - If loose stock runs out, a bag is opened and its weight moves to loose.
 //  - Filling the gap costs the same per kilo as the rest of the order.
-import { BAG, WHOLESALE, MIN_WEIGHT } from './catalog.js';
+import { BAG, WHOLESALE, MIN_WEIGHT, delivery } from './catalog.js';
 
 export const isWeightPriced = line => line.kind === 'weight' || line.pack === BAG;
 export const lineGrams = line => line.kind === 'weight' ? line.g : line.pack * line.n;
@@ -80,6 +80,12 @@ export function quoteCart(lines, catalog, taken = []) {
     total: out.reduce((s, l) => s + l.total, 0),
     ok: out.length > 0 && out.every(l => l.load.short === 0),
   };
+}
+
+/** Delivery price for a whole order, rounded up to a thousand toman. */
+export function shipCost(way, grams) {
+  const { base, free, perKg } = delivery[way];
+  return Math.ceil((base + Math.max(0, grams / 1000 - free) * perKg) / 1000) * 1000;
 }
 
 /** Says when going up to the next price step costs no more than the current order. */

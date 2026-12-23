@@ -1,8 +1,8 @@
-import { products, bySlug, birds, kinds, sizes, BAG, MIN_WEIGHT } from './catalog.js';
-import { quoteCart, addLine, cleanLines, betterStep, lineKey, isWeightPriced, tierOf, stockAfter, stockGrams } from './engine.js';
+import { products, bySlug, birds, kinds, sizes, delivery, BAG, MIN_WEIGHT } from './catalog.js';
+import { quoteCart, addLine, cleanLines, betterStep, lineKey, isWeightPriced, tierOf, stockAfter, stockGrams, shipCost } from './engine.js';
 import { num, toman, weight, packName, packCount, readAmount, latin, loadText, words, when, clock } from './format.js';
 import { href, productRoute } from './routes.js';
-import { search } from './search.js';
+import { search, plain } from './search.js';
 import { makeHolds, HOLD_MS } from './holds.js';
 import { ic, shot, orderBox, step } from './views.js';
 
@@ -167,10 +167,6 @@ function finder(el, onPick) {
 function home(root) {
   const el = $('[data-finder]', root);
   finder(el, openSheet);
-  root.addEventListener('click', e => {
-    const h = e.target.closest('[data-hint]');
-    if (h) { const i = $('input', el); i.value = h.dataset.hint; i.focus(); i.dispatchEvent(new Event('input')); }
-  });
 }
 
 const PAGE = 12;
@@ -225,7 +221,11 @@ function gallery(el) {
   });
 }
 
-const totals = q => `<dl class="tot"><div><dt>وزن کل</dt><dd>${weight(q.grams)}</dd></div><div><dt>هزینه ارسال</dt><dd>جدا از این مبلغ</dd></div><div class="big"><dt>مبلغ کالا</dt><dd>${toman(q.total)}</dd></div></dl>`;
+const shipWay = () => { const w = session.get(DRAFT)?.ship; return Object.hasOwn(delivery, w ?? '') ? w : 'freight'; };
+/** The amount to pay: goods and delivery together. */
+const payable = (q, way = shipWay()) => q.total + shipCost(way, q.grams);
+const shipText = (way, grams) => { const c = shipCost(way, grams); return c ? toman(c) : 'رایگان'; };
+const totals = (q, way = shipWay()) => `<dl class="tot"><div><dt>کالا، ${weight(q.grams)}</dt><dd>${toman(q.total)}</dd></div><div><dt>${delivery[way].name}</dt><dd>${shipText(way, q.grams)}</dd></div><div class="big"><dt>مبلغ نهایی</dt><dd>${toman(payable(q, way))}</dd></div></dl>`;
 const emptyCart = `<div class="empty"><h2>سبد شما خالی است</h2><p>محصول را با نام خودش یا نام پرنده پیدا کنید.</p><a class="btn y" href="${link('products')}">دیدن محصولات</a></div>`;
 
 function cartPage(root) {
@@ -240,7 +240,7 @@ function cartPage(root) {
       ${l.line.kind === 'weight' ? `<div class="step"><button type="button" data-step="1" aria-label="بیشتر">${ic('plus')}</button><output>${weight(l.line.g)}</output><button type="button" data-step="-1" aria-label="کمتر">${ic('minus')}</button></div>` : step('data-count', l.line.n, `تعداد ${l.product.name}`)}
       <strong>${toman(l.total)}</strong>
       <button class="del" type="button" data-del aria-label="حذف ${l.product.name}">${ic('trash-2')}</button></li>`).join('')}</ul>
-      <aside class="sum"><h2>خلاصه سفارش</h2>${totals(q)}${q.ok ? `<a class="btn y wide" href="${link('checkout')}">ادامه خرید ${ic('arrow-left')}</a><p class="fine">${ic('lock-keyhole')}با ادامه خرید، موجودی ۱۵ دقیقه برای شما نگه داشته می‌شود.</p>` : '<p class="msg bad">برای ادامه، مقدارهای ناموجود را کم کنید.</p>'}<a class="more" href="${link('products')}">افزودن محصول دیگر</a></aside></div>`;
+      <aside class="sum"><h2>خلاصه سفارش</h2>${totals(q)}${q.ok ? `<a class="btn y wide" href="${link('checkout')}">ادامه خرید ${ic('arrow-left')}</a><p class="fine">${ic('lock-keyhole')}با ادامه خرید، موجودی ۱۵ دقیقه برای شما نگه داشته می‌شود.</p>` : '<p class="msg bad">برای ادامه، مقدارهای ناموجود را کم کنید.</p>'}<a class="more" href="${link('products')}">افزودن محصول دیگر</a></aside></div>${q.ok ? `<div class="paybar"><div><span>مبلغ نهایی</span><strong>${toman(payable(q))}</strong></div><a class="btn y" href="${link('checkout')}">ادامه خرید ${ic('arrow-left')}</a></div>` : ''}`;
   };
   // One press on a weight line moves it by a step that suits its size.
   const stepOf = g => g >= 1e6 ? 100_000 : g >= 50_000 ? 10_000 : g >= 5_000 ? 1_000 : 500;
@@ -292,7 +292,20 @@ const rules = {
   address: v => v.trim().length >= 8 || 'نشانی را کامل‌تر بنویسید.',
   postal: v => !v.trim() || /^\d{10}$/.test(latin(v).replace(/[\s-]/g, '')) || 'کد پستی ۱۰ رقم است.',
 };
-const shipNames = { freight: 'باربری، کرایه در مقصد', city: 'ارسال شهری', pickup: 'تحویل از انبار' };
+
+/** A searchable list in a dialog. `button` shows the choice and `field` keeps it for the form. */
+function picker(box, button, field, onPick) {
+  const input = $('input', box), items = $$('[data-province]', box), none = $('.none', box);
+  const show = () => { if (field.value) button.textContent = field.value; button.classList.toggle('has', !!field.value); for (const b of items) b.setAttribute('aria-pressed', b.dataset.province === field.value); };
+  const hits = () => items.filter(b => !b.parentElement.hidden);
+  const filter = () => { const t = plain(input.value); for (const b of items) b.parentElement.hidden = !plain(b.dataset.province).includes(t); none.hidden = hits().length > 0; };
+  const pick = b => { field.value = b.dataset.province; show(); box.close(); onPick(); };
+  button.addEventListener('click', () => { input.value = ''; filter(); box.showModal(); if (matchMedia('(hover:hover)').matches) input.focus(); else $('h2', box).focus(); $('[aria-pressed=true]', box)?.scrollIntoView({ block: 'nearest' }); });
+  input.addEventListener('input', filter);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (input.value.trim() && hits()[0]) pick(hits()[0]); } });
+  box.addEventListener('click', e => { const b = e.target.closest('[data-province]'); if (b) pick(b); });
+  show();
+}
 
 function checkoutPage(root) {
   const el = $('[data-checkout]', root), form = $('[data-order]', root), gate = $('[data-gate]', root);
@@ -305,21 +318,28 @@ function checkoutPage(root) {
   holds.take(lines); session.set('pb.late.v1', false);
   countdown(root, timeUp);
 
-  $('[data-summary]', root).innerHTML = `<h2>سفارش شما</h2><ul>${q.lines.map(l => `<li>${pic(l.line)}<div><b>${l.product.name}</b><span>${describe(l.line)}</span>${mix(l, 'span')}</div><strong>${toman(l.total)}</strong></li>`).join('')}</ul>${totals(q)}<a class="more" href="${link('cart')}">ویرایش سبد</a>`;
-  $('[data-pay]', root).textContent = toman(q.total);
+  $('[data-summary]', root).innerHTML = `<h2>سفارش شما</h2><ul>${q.lines.map(l => `<li>${pic(l.line)}<div><b>${l.product.name}</b><span>${describe(l.line)}</span>${mix(l, 'span')}</div><strong>${toman(l.total)}</strong></li>`).join('')}</ul><div data-totals></div><a class="more" href="${link('cart')}">ویرایش سبد</a>`;
+  for (const e of $$('[data-ship-price]', form)) e.textContent = shipText(e.dataset.shipPrice, q.grams);
+  const total = () => payable(q, form.ship.value);
 
   const draft = session.get(DRAFT) ?? {};
   for (const [k, v] of Object.entries(draft)) if (form.elements[k] && typeof v === 'string') form.elements[k].value = v;
-  const ship = () => { $('[data-address]', form).hidden = form.ship.value === 'pickup'; };
+  const ship = () => {
+    $('[data-address]', form).hidden = form.ship.value === 'pickup';
+    $('[data-totals]', root).innerHTML = totals(q, form.ship.value); $('[data-pay]', root).textContent = toman(total());
+  };
   const active = () => Object.keys(rules).filter(k => form.ship.value !== 'pickup' || k === 'name' || k === 'mobile');
+  const save = () => session.set(DRAFT, Object.fromEntries(new FormData(form)));
+  const control = k => k === 'province' ? $('#province-b', form) : form.elements[k];
   const check = k => {
     const r = rules[k](form.elements[k].value), bad = r !== true;
-    form.elements[k].setAttribute('aria-invalid', bad); $(`#${k}-e`, form).textContent = bad ? r : '';
+    control(k).setAttribute('aria-invalid', bad); $(`#${k}-e`, form).textContent = bad ? r : '';
     return !bad;
   };
   ship();
+  picker($('[data-pick]', root), control('province'), form.elements.province, () => { save(); check('province'); });
   form.addEventListener('input', e => {
-    session.set(DRAFT, Object.fromEntries(new FormData(form)));
+    save();
     if (e.target.name === 'ship') ship();
     if (e.target.getAttribute('aria-invalid') === 'true') check(e.target.name);
   });
@@ -328,8 +348,8 @@ function checkoutPage(root) {
     e.preventDefault();
     const bad = active().filter(k => !check(k));
     $('[data-form-msg]', form).textContent = bad.length ? 'چند مورد کامل نیست.' : '';
-    if (bad.length) { form.elements[bad[0]].focus(); return; }
-    $('[data-gate-total]', gate).textContent = toman(q.total);
+    if (bad.length) { control(bad[0]).focus(); return; }
+    $('[data-gate-total]', gate).textContent = toman(total());
     gate.showModal();
   });
 
@@ -337,11 +357,11 @@ function checkoutPage(root) {
   $('[data-cancel]', gate).onclick = () => gate.close();
   gate.addEventListener('close', () => { if (!gate.returnValue) $('[data-form-msg]', form).textContent = 'پرداخت انجام نشد. موجودی هنوز برای شما نگه داشته شده است.'; });
   $('[data-pay-late]', gate).onclick = () => { holds.expire(); countdown(root, timeUp); };
-  $('[data-pay-fail]', gate).onclick = () => { session.set(TRY, { code: code(), at: Date.now(), total: q.total }); gate.close('fail'); visit('failed'); };
+  $('[data-pay-fail]', gate).onclick = () => { session.set(TRY, { code: code(), at: Date.now(), total: total() }); gate.close('fail'); visit('failed'); };
   $('[data-pay-ok]', gate).onclick = () => {
     if (!holds.mine()) return timeUp();
     const id = code(), v = k => form.elements[k].value.trim(), pickup = form.ship.value === 'pickup';
-    const saved = { code: id, at: Date.now(), name: v('name'), mobile: latin(v('mobile')), ship: form.ship.value, address: pickup ? '' : [v('province'), v('city'), v('address')].join('، '), postal: pickup ? '' : latin(v('postal')), lines, rows: q.lines.map(l => ({ name: l.product.name, what: describe(l.line), mix: loadText(l.load), grams: l.grams, perKg: l.perKg, total: l.total })), grams: q.grams, total: q.total };
+    const saved = { code: id, at: Date.now(), name: v('name'), mobile: latin(v('mobile')), ship: form.ship.value, address: pickup ? '' : [v('province'), v('city'), v('address')].join('، '), postal: pickup ? '' : latin(v('postal')), lines, rows: q.lines.map(l => ({ slug: l.product.slug, view: isWeightPriced(l.line) ? 'sack' : 'pouch', name: l.product.name, what: describe(l.line), mix: loadText(l.load), grams: l.grams, perKg: l.perKg, total: l.total })), grams: q.grams, goods: q.total, shipping: shipCost(form.ship.value, q.grams), total: total() };
     local.set(ORDERS, [saved, ...(local.get(ORDERS) ?? [])].slice(0, 20));
     holds.sell(lines); clearInterval(ticking);
     lines = []; local.set(CART, []); session.set(DRAFT, {}); session.set(TRY, null); badge();
@@ -362,11 +382,14 @@ function failedPage(root) {
 function invoicePage(root, sub) {
   const el = $('[data-invoice]', root), all = local.get(ORDERS) ?? [], o = sub ? all.find(x => x.code === sub) : all[0];
   if (!o) { el.innerHTML = `<div class="box"><h1>فاکتوری پیدا نشد</h1><p>فاکتور فقط در همان مرورگری دیده می‌شود که خرید در آن انجام شده است.</p><a class="btn y" href="${link('products')}">دیدن محصولات</a></div>`; return; }
-  el.innerHTML = `<div class="paid"><div class="sign">${ic('check')}</div><div><h1>پرداخت آزمایشی انجام شد</h1><p>سفارش ${esc(o.name)} ثبت شد.</p></div>${ctx.preview ? '' : `<button class="btn w" type="button" data-print>${ic('printer')}چاپ یا ذخیره PDF</button>`}</div>
-  <article class="invoice"><header><img src="${ctx.root}assets/img/logo-horizontal-color.svg" alt="پرنده بازا" width="200" height="72"><div><h2>فاکتور فروش</h2><p>شماره <b dir="ltr">${esc(o.code)}</b></p><p>${when(o.at)}</p></div></header>
-    <dl class="who"><div><dt>خریدار</dt><dd>${esc(o.name)}</dd></div><div><dt>موبایل</dt><dd dir="ltr">${esc(o.mobile).replace(/\d/g, d => num(+d))}</dd></div><div><dt>تحویل</dt><dd>${shipNames[o.ship]}</dd></div>${o.address ? `<div class="wide"><dt>نشانی</dt><dd>${esc(o.address)}${o.postal ? `، کد پستی ${esc(o.postal).replace(/\d/g, d => num(+d))}` : ''}</dd></div>` : ''}</dl>
-    <table><thead><tr><th scope="col">ردیف</th><th scope="col">کالا</th><th scope="col">وزن</th><th scope="col">هر کیلو</th><th scope="col">مبلغ، تومان</th></tr></thead><tbody>${o.rows.map((r, i) => `<tr><td>${num(i + 1)}</td><td><b>${r.name}</b><span>${r.what}</span>${r.mix !== r.what ? `<small>${r.mix}</small>` : ''}</td><td data-l="وزن">${weight(r.grams)}</td><td data-l="هر کیلو">${num(r.perKg)}</td><td data-l="مبلغ">${num(r.total)}</td></tr>`).join('')}</tbody></table>
-    <footer><p>${words(o.total)} تومان</p><dl class="tot"><div><dt>وزن کل</dt><dd>${weight(o.grams)}</dd></div><div><dt>هزینه ارسال</dt><dd>جدا از این فاکتور</dd></div><div class="big"><dt>جمع کل</dt><dd>${toman(o.total)}</dd></div></dl></footer>
+  const digits = t => esc(t).replace(/\d/g, d => num(+d));
+  el.innerHTML = `<div class="paid"><div class="sign">${ic('check')}</div><div><h1>سفارش شما ثبت شد</h1><p>${esc(o.name)} عزیز، پرداخت آزمایشی انجام شد.</p></div>${ctx.preview ? '' : `<button class="btn w" type="button" data-print>${ic('printer')}چاپ یا ذخیره PDF</button>`}</div>
+  <article class="invoice"><header><img src="${ctx.root}assets/img/logo-horizontal-on-green.svg" alt="پرنده بازا" width="200" height="72"><h2>فاکتور فروش</h2>
+      <div class="sumup"><span>${ic('check')}پرداخت شد</span><strong>${toman(o.total)}</strong><p>${words(o.total)} تومان</p></div>
+      <dl><div><dt>شماره فاکتور</dt><dd dir="ltr">${esc(o.code)}</dd></div><div><dt>تاریخ</dt><dd>${when(o.at)}</dd></div></dl></header>
+    <dl class="who"><div>${ic('user')}<dt>خریدار</dt><dd>${esc(o.name)}</dd><dd dir="ltr">${digits(o.mobile)}</dd></div><div>${ic(o.ship === 'pickup' ? 'store' : 'map-pin')}<dt>${delivery[o.ship].name}</dt><dd>${o.address ? esc(o.address) : 'تحویل حضوری'}</dd>${o.postal ? `<dd>کد پستی ${digits(o.postal)}</dd>` : ''}</div></dl>
+    <table><thead><tr><th scope="col">کالا</th><th scope="col">وزن</th><th scope="col">هر کیلو</th><th scope="col">مبلغ</th></tr></thead><tbody>${o.rows.map(r => `<tr><td>${bySlug[r.slug] ? `<i class="${bySlug[r.slug].tone}"><img src="${shot(ctx, r.slug, r.view, true)}" alt=""></i>` : ''}<div><b>${r.name}</b><span>${r.what}</span>${r.mix !== r.what ? `<small>${r.mix}</small>` : ''}</div></td><td data-l="وزن">${weight(r.grams)}</td><td data-l="هر کیلو">${num(r.perKg)}</td><td data-l="مبلغ">${num(r.total)}</td></tr>`).join('')}</tbody></table>
+    <dl class="tot"><div><dt>جمع کالا، ${weight(o.grams)}</dt><dd>${toman(o.goods ?? o.total)}</dd></div><div><dt>${delivery[o.ship].name}</dt><dd>${o.shipping ? toman(o.shipping) : 'رایگان'}</dd></div><div class="big"><dt>مبلغ نهایی</dt><dd>${toman(o.total)}</dd></div></dl>
     <p class="fine">این فاکتور آزمایشی است و ارزش مالی ندارد. مشخصات رسمی فروشنده پیش از راه‌اندازی اضافه می‌شود.</p></article>
   <div class="acts after"><a class="btn y" href="${link('home')}">بازگشت به فروشگاه</a><button class="btn plain" type="button" data-reset-test>پاک کردن داده‌های آزمایشی</button></div>`;
   const print = $('[data-print]', el);

@@ -3,6 +3,7 @@ import { num, toman, weight, packName } from '../assets/format.js';
 import { href, productRoute, articleRoute } from '../assets/routes.js';
 import { ic, card, shot, orderBox, kindName, birdNames, packPrice } from '../assets/views.js';
 import { articles } from './articles.mjs';
+import { descriptions } from './descriptions.mjs';
 import { existsSync } from 'node:fs';
 
 const photo = (c, n) => `${c.root}assets/img/b/${n}.webp`;
@@ -41,9 +42,8 @@ const count = b => products.filter(p => p.birds.includes(b)).length;
 export const home = c => `
 <section class="hero">
   <div class="stage" aria-hidden="true"><i class="sun"></i><picture><source media="(max-width:860px)" srcset="${c.root}assets/img/hero-m.webp"><img src="${c.root}assets/img/hero.webp" alt="" fetchpriority="high"></picture></div>
-  <div class="wrap"><div class="say"><h1>انواع ارزن<br>و دان مرغ</h1><p>از بسته ۲۰۰ گرمی تا بار چند تنی، برای خانه، پرنده‌فروشی و مرغداری.</p>
-  ${finder('find-home', 'دنبال چه محصولی هستید؟')}
-  <div class="hints">${['ارزن سفید', 'قناری', 'دان جوجه'].map(t => `<button type="button" data-hint="${t}">${t}</button>`).join('')}</div></div></div>
+  <div class="wrap"><div class="say"><h1>انواع ارزن و دان مرغ</h1><p>از بسته ۲۰۰ گرمی تا بار چند تنی.</p>
+  ${finder('find-home', 'دنبال چه محصولی هستید؟')}</div></div>
 </section>
 <section class="birds"><div class="wrap">
   <h2>برای کدام پرنده؟</h2>
@@ -90,6 +90,7 @@ export const product = (c, p) => {
   const views = [['sack', p.tone, `کیسه ${p.name}`], ['bowl', 'full', `${p.name} در کاسه`], ['pouch', p.tone, `بسته ${p.name}`], ['mac', 'full', `${p.name} از نزدیک`], ['photo', 'full', birdNames(p)]].filter(ready);
   const src = (k, s) => k === 'photo' ? photo(c, p.photo) : shot(c, p.slug, k, s);
   const related = products.filter(o => o !== p).map(o => [o.birds.filter(b => p.birds.includes(b)).length * 2 + (o.kind === p.kind), o]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]);
+  const d = descriptions[p.slug];
   const read = [...new Set([...articles.filter(a => a.product.includes(p.slug)), ...articles])].slice(0, 2);
   return `
 <section class="pdp" data-product="${p.slug}"><div class="wrap">
@@ -103,8 +104,9 @@ export const product = (c, p) => {
     <div class="buy"><h1>${p.name}</h1><p class="use">${p.use}</p><p class="desc">${p.text}</p>
       ${orderBox(c, p)}</div>
   </div>
-  <div class="facts"><dl><div><dt>محتوا</dt><dd>${p.contents}</dd></div><div><dt>مناسب</dt><dd>${birdNames(p)}</dd></div><div><dt>نوع</dt><dd>${kindName(p)}</dd></div></dl>
-    <div><h2>قیمت هر کیلو</h2><ol class="tiers">${[['loose', 'کمتر از ۵۰ کیلو'], ['bag', 'از ۵۰ کیلو'], ['wholesale', 'از ۵۰۰ کیلو']].map(([k, t]) => `<li data-tier="${k}"><span>${t}</span><b>${toman(p.perKg[k])}</b></li>`).join('')}</ol><p>برای کیسه و سفارش وزنی. بسته‌های کوچک قیمت خودشان را دارند.</p></div></div>
+  <div class="facts"><div class="about"><h2>توضیحات</h2>${d.about.map(t => `<p>${t}</p>`).join('')}<h3>روش مصرف</h3><p>${d.use}</p><h3>نگهداری</h3><p>${d.store}</p></div>
+    <aside><h2>مشخصات</h2><dl><div><dt>محتوا</dt><dd>${p.contents}</dd></div><div><dt>مناسب</dt><dd>${birdNames(p)}</dd></div><div><dt>نوع</dt><dd>${kindName(p)}</dd></div><div><dt>بسته‌ها</dt><dd>${p.packs.map(k => weight(k.g)).join('، ')}</dd></div></dl>
+    <h2>قیمت هر کیلو</h2><ol class="tiers">${[['loose', 'کمتر از ۵۰ کیلو'], ['bag', 'از ۵۰ کیلو'], ['wholesale', 'از ۵۰۰ کیلو']].map(([k, t]) => `<li data-tier="${k}"><span>${t}</span><b>${toman(p.perKg[k])}</b></li>`).join('')}</ol><p>برای کیسه و سفارش وزنی. بسته‌های کوچک قیمت خودشان را دارند.</p></aside></div>
   <div class="head"><h2>محصولات نزدیک</h2></div>
   <div class="grid">${related.map(o => card(c, o)).join('')}</div>
   <div class="head second"><h2>از مجله</h2></div>
@@ -126,9 +128,9 @@ export const checkout = () => `
       ${field('name', 'نام و نام خانوادگی', 'autocomplete="name"')}
       ${field('mobile', 'شماره موبایل', 'autocomplete="tel" inputmode="tel" dir="ltr" placeholder="۰۹۱۲ ۰۰۰ ۰۰۰۰"')}</div></fieldset>
     <fieldset><legend>روش تحویل</legend><div class="opts">
-      ${[['freight', 'truck', 'باربری', 'کرایه را در مقصد می‌پردازید'], ['city', 'map-pin', 'ارسال شهری', 'هزینه پیش از ارسال هماهنگ می‌شود'], ['pickup', 'store', 'تحویل از انبار', 'بدون هزینه ارسال']].map(([v, i, t, d], n) => `<label><input type="radio" name="ship" value="${v}"${n ? '' : ' checked'}><span>${ic(i)}<b>${t}</b><small>${d}</small></span></label>`).join('')}</div></fieldset>
+      ${[['freight', 'truck', 'باربری', 'به همه شهرها'], ['city', 'map-pin', 'ارسال شهری', 'پیک یا وانت، داخل شهر'], ['pickup', 'store', 'تحویل از انبار', 'خودتان تحویل می‌گیرید']].map(([v, i, t, d], n) => `<label><input type="radio" name="ship" value="${v}"${n ? '' : ' checked'}><span>${ic(i)}<b>${t}</b><small>${d}</small><em data-ship-price="${v}"></em></span></label>`).join('')}</div></fieldset>
     <fieldset data-address><legend>نشانی</legend><div class="two">
-      <div class="fld"><label for="province">استان</label><div class="sel"><select id="province" name="province" autocomplete="address-level1" aria-describedby="province-e"><option value="">انتخاب کنید</option>${provinces.map(p => `<option>${p}</option>`).join('')}</select></div><p class="err" id="province-e"></p></div>
+      <div class="fld"><label for="province-b">استان</label><input type="hidden" name="province"><button class="pickbtn" type="button" id="province-b" aria-haspopup="dialog" aria-describedby="province-e">انتخاب استان</button><p class="err" id="province-e"></p></div>
       ${field('city', 'شهر', 'autocomplete="address-level2"')}
       ${field('address', 'نشانی کامل', 'autocomplete="street-address"', 'wide')}
       ${field('postal', 'کد پستی، اختیاری', 'autocomplete="postal-code" inputmode="numeric" dir="ltr" maxlength="12"')}</div></fieldset>
@@ -138,6 +140,9 @@ export const checkout = () => `
   </form>
   <aside class="sum" data-summary></aside>
 </div></div>
+<dialog class="pick" data-pick aria-labelledby="pick-t"><div class="pickhead"><h2 id="pick-t" tabindex="-1">انتخاب استان</h2><button class="tool" type="button" data-close aria-label="بستن">${ic('x')}</button>
+  <label class="find">${ic('search')}<span class="vh">جست‌وجوی استان</span><input type="search" placeholder="نام استان" autocomplete="off" enterkeyhint="done"></label></div>
+  <ul>${provinces.map(p => `<li><button type="button" data-province="${p}">${p}</button></li>`).join('')}</ul><p class="none" hidden>استانی با این نام پیدا نشد.</p></dialog>
 <dialog class="gate" data-gate aria-labelledby="gate-t"><h2 id="gate-t">درگاه پرداخت آزمایشی</h2><p>این صفحه جای درگاه بانک است. پولی جابه‌جا نمی‌شود.</p><strong data-gate-total></strong><p class="left">${ic('clock')}<time data-clock></time></p>
   <button class="btn y wide" type="button" data-pay-ok>پرداخت موفق</button><button class="btn red wide" type="button" data-pay-fail>پرداخت ناموفق</button><button class="btn g wide" type="button" data-pay-late>تمام شدن ۱۵ دقیقه</button><button class="btn plain wide" type="button" data-cancel>انصراف</button></dialog>
 </section>`;

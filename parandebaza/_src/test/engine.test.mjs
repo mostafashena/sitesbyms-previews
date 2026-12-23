@@ -102,3 +102,10 @@ test('no text uses the hamza over he', async () => {
     if (/\.html$|assets.(?!search).*\.js$/.test(f)) assert.ok(!/ه\u0654|\u06C0/.test(readFileSync(new URL(f, root), 'utf8')), f);
   }
 });
+test('delivery is priced by weight and rounded up to a thousand', () => {
+  assert.equal(E.shipCost('freight', 540_000), 900_000);
+  assert.equal(E.shipCost('freight', 200), 91_000);
+  assert.equal(E.shipCost('city', 100_000), 120_000);
+  assert.equal(E.shipCost('city', 540_000), 472_000);
+  assert.equal(E.shipCost('pickup', 1e6), 0);
+});
