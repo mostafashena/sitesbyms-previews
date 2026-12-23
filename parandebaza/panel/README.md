@@ -6,6 +6,8 @@ Persian admin panel as a single static page. No build step and no runtime depend
 | --- | --- |
 | `app/core.js` | Stock and weight rules, free of DOM code |
 | `app/products-core.js`, `buying-core.js`, `orders-core.js` | Rules for products and the three stock figures, for cost price and purchase corrections, and for orders. Also free of DOM code |
+| `app/import-core.js`, `xlsx.js` | Products from an Excel or CSV sheet: what each row would do, and a small reader and writer of .xlsx files. Free of DOM code |
+| `app/upgrade.js` | Turns a state saved in the browser by the previous version into the present one |
 | `app/access-core.js` | Rights, roles and which warehouses a user sees |
 | `app/seed.js` | Invented sample data: 45 days of documents ending today, open orders, carts, three users and about 200 extra varieties so that searching can be tried at a real size |
 | `app/data.js` | Saved state and the demo sign-in |
@@ -14,6 +16,8 @@ Persian admin panel as a single static page. No build step and no runtime depend
 | `app/dashboard.js`, `products.js`, `stock.js`, `people.js`, `users.js` | Pages |
 | `app/lists.js`, `doc.js` | One list page and one document page for every kind of document |
 | `app/product-form.js`, `entry-form.js`, `sale-form.js`, `stock-forms.js`, `prepare.js`, `amend.js`, `prices.js` | Forms |
+| `app/scale.js` | The weight field: one weighing, or several that add up |
+| `app/bulk.js`, `import.js`, `price-list.js`, `slip.js` | Changing many prices or minimums at once, the Excel page, today's prices as pictures, and the warehouse slip without prices |
 | `app/goods.js` | The one goods chooser used in every form (F2 jumps to it) |
 | `app/select.js` | The one dropdown: a list under the button, or a sheet on a phone |
 | `app/names.js` | Adding and editing categories and birds |
@@ -24,11 +28,14 @@ Test with `node --test _test/*.mjs`.
 ## Rules
 
 - Stock is never typed in. It is worked out by replaying documents: first stock, purchase, sale, transfer, return, correction, repacking. A document that would take out what is not there is refused.
-- Weights are whole grams. Bags and packs are counted and also carry their real weight, so a 49 kg bag has its own group.
+- Weights are whole grams. Bags are counted and weighed together, never one by one, because each really varies by a kilo or two. Stock keeps both the count and the real kilos; the weight of some of the bags is taken from the average until they are weighed. What the scales disagree on after the last bag has left stays as a weight without bags until a correction settles it.
 - Each product has three stock figures: available, outgoing (sold or kept for a customer, still in the warehouse) and temporary (15 minutes in a shopper's cart).
+- Minimum stock: an active product whose available stock is under its minimum is listed on the dashboard and the warehouse page.
+- Repeating a deal copies its goods and counts, never the purchase price or the weights.
 - Entry: a purchase is a draft until it is confirmed. Freight and unloading are spread over the kilos, the cost price is a weighted average per kilo, and selling prices are set by hand beside it.
 - Exit: `cart` to `queue` (paid on the site or confirmed by phone) to sent. `wait` is an undecided phone order, with a reminder after 24 hours. Cancelling frees the goods. Goods leave the stock when the sending is confirmed.
-- The ordered weight is charged and delivered in full: oldest bags first, the gap from loose stock, and a bag is opened if loose stock runs out.
+- An order has one of two bases. By weight: exactly that weight is delivered and charged; loose goods are added, or taken off the bags and put back, and the sending cannot be confirmed before it is exact. By bags: the bags are weighed together, and that weight is charged and leaves the stock. Bags bought on the site are paid in advance, so they count as an order by weight.
+- A sheet of products changes those whose code it holds and adds the rest. It never changes stock.
 - A confirmed invoice is never edited. Returns and corrections are documents of their own with `ref` to it. Damaged goods returned by a customer never enter the stock.
 - An in-person buyer needs no customer record: the optional name stays on the invoice, and a switch adds the buyer to the customers.
 - Selling below cost gives a warning and is not blocked.

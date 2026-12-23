@@ -104,6 +104,12 @@ export function removeProduct(slug) {
   return true;
 }
 
+/** Saves everything a sheet brings: new and changed products, with the categories and birds they need. */
+export function importProducts(list, names) {
+  for (const p of list) { const i = state.products.findIndex(x => x.slug === p.slug); if (i < 0) state.products.unshift(p); else state.products[i] = p; }
+  state.kinds = names.kinds; state.birds = names.birds; save(); share();
+}
+
 /** New selling prices per kilo: { slug: { [grams] | loose | wholesale: price } }. */
 export function setPrices(prices) {
   state.products = state.products.map(p => { const x = prices[p.slug]; return !x ? p : { ...p, wholesale: x.wholesale ?? p.wholesale, loose: { ...p.loose, perKg: x.loose ?? p.loose.perKg }, packs: p.packs.map(k => ({ ...k, perKg: x[k.g] ?? k.perKg })) }; });

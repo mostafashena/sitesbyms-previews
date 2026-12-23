@@ -2,7 +2,7 @@
 import { docs, docById, orderById, changeOrder, warehouses, bySlug, mine, can } from './data.js';
 import { docGrams, docTotal, goodsTotal, gramsOf } from './core.js';
 import { linked, netTotal } from './buying-core.js';
-import { late } from './orders-core.js';
+import { late, byCount } from './orders-core.js';
 import { copyEntry } from './entry-form.js';
 import { copySale } from './sale-form.js';
 import { stateChip, route, fixChange, signed, mayReceive, confirmArrival } from './lists.js';
@@ -28,7 +28,7 @@ export function docPage(main, id) {
   const sideName = sale || d.dir === 'in' ? 'مشتری' : 'تأمین‌کننده', party = d.customer ? `<a href="#/customers/${d.customer}">${esc(d.party)}</a>` : d.supplier ? `<a href="#/suppliers/${d.supplier}">${esc(d.party)}</a>` : esc(d.party);
   const btn = (attr, icon, text, cls = 'soft') => `<button type="button" class="btn ${cls}" ${attr}>${ic(icon)}${text}</button>`, link = (to, icon, text, cls = 'soft') => `<a class="btn ${cls}" href="#/${to}">${ic(icon)}${text}</a>`;
   const acts = [
-    perm && can(perm) && (sale || priced) ? btn('data-copy', 'repeat', sale ? 'تکرار سفارش' : 'تکرار ورود') : '', btn('data-print', 'printer', 'چاپ'),
+    perm && can(perm) && (sale || priced) ? btn('data-copy', 'repeat', sale ? 'تکرار سفارش' : 'تکرار ورود') : '', btn('data-print', 'printer', sale ? 'چاپ فاکتور' : 'چاپ'), sale && o?.status !== 'cancelled' ? link(`slip/${id}`, 'clipboard-list', 'حواله انبار') : '',
     o && ['wait', 'queue'].includes(o.status) && can('out') ? btn('data-cancel', 'ban', 'لغو سفارش', 'soft bad') : '',
     trade && !o && can(perm) && priced ? (buy ? link(`fix/${id}`, 'pencil', 'اصلاح') : '') + link(`back/${id}`, 'undo-2', 'مرجوعی') : '',
     o?.status === 'wait' && can('out') ? btn('data-firm', 'check', 'مشتری قطعی کرد', 'green') : '', o?.status === 'queue' && can('send') ? link(`prepare/${id}`, 'package-open', 'آماده‌سازی و ارسال', 'green') : '',
@@ -45,7 +45,7 @@ export function docPage(main, id) {
   const rows = [['وزن کل', kilo(d.lines.reduce((s, l) => s + bad(l), docGrams(d)))], ...(priced && total !== goodsTotal(d) ? [['جمع کالا', num(goodsTotal(d))]] : []), ...(priced ? [['کرایه', d.freight], ['تخلیه', d.unload], ['تخفیف', d.off]].filter(x => x[1]).map(([k, v]) => [k, num(v)]) : [])];
   main.className = 'paper-page';
   main.innerHTML = `${head({ back: { in: ['in', 'ورود کالا'], out: ['out', 'خروج کالا'], move: ['moves', 'جابه‌جایی'], fix: ['fixes', 'اصلاح موجودی'], pack: ['packs', 'تبدیل کیسه به بسته'], back: [d.ref, 'فاکتور'] }[type], title: `${t.name} ${fa(d.no)} ${trade || type === 'move' ? stateChip(d) : ''}`, acts })}
-    ${o && late(o, Date.now()) ? `<p class="notice noprint">${ic('circle-alert')}بیش از ۲۴ ساعت است که منتظر مشتری مانده. قطعی یا لغوش کنید.</p>` : ''}${way}
+    ${o && late(o, Date.now()) ? `<p class="notice noprint">${ic('circle-alert')}بیش از ۲۴ ساعت است که منتظر مشتری مانده. قطعی یا لغوش کنید.</p>` : ''}${o && o.status !== 'cancelled' && o.lines.some(byCount) ? `<p class="notice noprint">${ic('scale')}وزن کیسه‌ها و مبلغ فعلاً حدودی است و با توزین موقع ارسال نهایی می‌شود.</p>` : ''}${way}
     <article class="paper"><header><img src="${root}assets/img/logo-horizontal-on-green.svg" alt="پرنده بازا" width="170" height="62"><div><h2>${t.name}</h2><p>شماره ${fa(d.no)}</p></div></header>
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <table><thead><tr><th>ردیف</th><th>کالا</th>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${d.lines.map((l, i) => { const [first, ...rest] = cells(l); return `<tr><td>${fa(i + 1)}</td><td>${first}</td>${rest.map((x, k) => `<td data-l="${cols[k]}">${x}</td>`).join('')}</tr>`; }).join('')}</tbody></table>

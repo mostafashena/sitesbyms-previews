@@ -178,4 +178,12 @@ table{width:100%;border-collapse:collapse}th{font-size:13.5px;font-weight:500;co
 
 /* An invoice prints compactly, so a normal order stays on one page. */
 @page{size:A4;margin:10mm}
+/* sheet import, price list, warehouse slip */
+.threeways{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:16px}.threeways .card{display:grid;gap:12px;align-content:start}.threeways .card>i{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:var(--soft);color:var(--green);font-weight:600}.threeways p{color:var(--mute)}.threeways .msg{color:var(--red)}
+.drop{position:relative;display:grid;justify-items:center;gap:4px;padding:34px 16px;border:2px dashed #B9C9BE;border-radius:18px;background:var(--bg);text-align:center;cursor:pointer}.drop .i{width:30px;height:30px;color:var(--green)}.drop:hover,.drop.over{border-color:var(--green);background:var(--soft)}.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.drop:focus-within{outline:3px solid var(--yellow);outline-offset:2px}
+.wrong{color:var(--red)}span.amount.wrong{color:inherit}
+.shots{display:grid;gap:16px;justify-items:center}.shots img{width:min(100%,560px);height:auto;border-radius:14px;box-shadow:0 0 0 1px var(--rule)}
+.blankline{display:inline-block;width:110px;height:26px;border-bottom:1.5px dotted var(--mute)}.signs{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding-bottom:28px;color:var(--mute);font-size:14px}.signs div{padding:0 0 74px;border-bottom:1px solid var(--rule)}
+@media(max-width:900px){.threeways{grid-template-columns:1fr}}
+
 @media print{body{background:#fff;font-size:11.5px;line-height:1.5}.side,.bar,.noprint,.toast,.skip{display:none!important}.frame{display:block}main{padding:0;max-width:none}.paper{border-radius:0;overflow:visible}.paper>*{margin-inline:0}.paper table{width:100%}.paper>header{padding:10px 16px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.paper>header img{height:42px}.paper>header h2{font-size:16px}.facts{padding:10px 0;grid-template-columns:repeat(4,auto)}.facts dt,.paper small,.paper th{font-size:10.5px}.paper th{padding:6px 8px}.paper td{padding:4px 8px}.paper tr{break-inside:avoid}.paper td small{display:inline;margin-inline-start:8px}.paper>footer{padding:10px 0 0;break-inside:avoid}.paper .sum dd{font-size:16px}}

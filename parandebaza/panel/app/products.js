@@ -8,6 +8,7 @@ import { transactions, kindOf, searchProducts } from './products-core.js';
 import { src, isPack } from './images.js';
 import { copyProduct } from './product-form.js';
 import { editNames } from './names.js';
+import { startPriceList } from './price-list.js';
 import { startBulk, editMins, lastBulk } from './bulk.js';
 import { startEntry } from './entry-form.js';
 import { ic, seg, select, kilo, weight, num, fa, pic, frame, packName, bigWeight, contents, changes, empty, pager, reasons, ago, time, esc, head, section, table, mainCell, stats, listPage, openRow } from './ui.js';
@@ -31,7 +32,7 @@ export function productList(main) {
   const draw = listPage(main, {
     top: undo ? `<div class="notice">${ic('check')}قیمت ${num(undo.count)} محصول عوض شد.<button type="button" class="link" data-undo>${ic('undo-2')}برگرداندن قیمت‌های قبلی</button></div>` : '',
     view, title: 'محصولات', hint: 'نام، کد، وزن یا پرنده', cols: [['محصول'], ['بسته‌بندی', 'wide'], ...threeCols, ['وضعیت', 'state']],
-    acts: can('products') ? `<button type="button" class="btn soft" data-names="kinds">${ic('tag')}دسته‌ها</button><button type="button" class="btn soft" data-names="birds">${ic('pencil')}پرنده‌ها</button><button type="button" class="btn soft" data-many aria-pressed="${!!picked}">${ic('list-checks')}انتخاب گروهی</button><a class="btn green" href="#/products/new">${ic('plus')}محصول تازه</a>` : '',
+    acts: `<button type="button" class="btn soft" data-pricelist>${ic('image')}لیست قیمت</button>` + (can('products') ? `<button type="button" class="btn soft" data-names="kinds">${ic('tag')}دسته‌ها</button><button type="button" class="btn soft" data-names="birds">${ic('pencil')}پرنده‌ها</button><button type="button" class="btn soft" data-many aria-pressed="${!!picked}">${ic('list-checks')}انتخاب گروهی</button><a class="btn soft" href="#/products/import">${ic('file-spreadsheet')}ورود از اکسل</a><a class="btn green" href="#/products/new">${ic('plus')}محصول تازه</a>` : ''),
     selects: [kindFilter(), birdFilter(), ['show', 'وضعیت', [['', 'همه وضعیت‌ها'], ['site', 'در سایت'], ['hide', 'پنهان از سایت'], ['off', 'غیرفعال']]]],
     items,
     count: all => `${num(all.length)} محصول`,
@@ -39,6 +40,7 @@ export function productList(main) {
     click: e => {
       const hit = x => e.target.closest(x), names = hit('[data-names]'), todo = hit('[data-do]')?.dataset.do, box = picked && hit('tr')?.querySelector('[data-pick]');
       if (names) editNames(names.dataset.names).then(ok => { if (ok) productList(main); });
+      else if (hit('[data-pricelist]') || todo === 'list') { startPriceList(picked?.size ? [...picked] : items(view).filter(p => p.active).map(p => p.slug)); location.hash = '#/products/price-list'; }
       else if (hit('[data-undo]')) { undo.back(); productList(main); }
       else if (hit('[data-many]') || hit('[data-stop]')) { picked = picked ? null : new Set(); productList(main); }
       else if (hit('[data-all]')) { const all = items(view).map(p => p.slug), full = all.every(x => picked.has(x)); for (const x of all) if (full) picked.delete(x); else picked.add(x); draw(); bar(); }
@@ -49,7 +51,7 @@ export function productList(main) {
       return true;
     },
   });
-  if (picked) { main.insertAdjacentHTML('beforeend', `<div class="manybar" data-bar><b></b><button type="button" class="link" data-all>${ic('list-checks')}انتخاب همه این فهرست</button><span><button type="button" class="btn yellow" data-do="price">${ic('percent')}تغییر قیمت</button><button type="button" class="btn soft" data-do="min">${ic('bell')}حداقل موجودی</button></span><button type="button" class="icon" data-stop aria-label="پایان انتخاب">${ic('x')}</button></div>`); bar(); }
+  if (picked) { main.insertAdjacentHTML('beforeend', `<div class="manybar" data-bar><b></b><button type="button" class="link" data-all>${ic('list-checks')}انتخاب همه این فهرست</button><span><button type="button" class="btn yellow" data-do="price">${ic('percent')}تغییر قیمت</button><button type="button" class="btn soft" data-do="list">${ic('image')}لیست قیمت</button><button type="button" class="btn soft" data-do="min">${ic('bell')}حداقل موجودی</button></span><button type="button" class="icon" data-stop aria-label="پایان انتخاب">${ic('x')}</button></div>`); bar(); }
 }
 
 const names = { in: 'ورود', out: 'خروج', fix: 'اصلاح', back: 'مرجوعی', move: 'جابه‌جایی' };
