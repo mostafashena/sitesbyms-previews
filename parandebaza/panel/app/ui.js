@@ -1,19 +1,17 @@
 // Shared pieces of the panel: formatting, small widgets, dialogs.
 import { num, weight, packName, packCount, latin, readAmount, words } from '../../assets/format.js';
-import { search } from '../../assets/search.js';
-import { kinds } from '../../assets/catalog.js';
-import { BAG_FROM, cellSum, cellGrams, countOf } from './core.js';
-import { products, bySlug, warehouses, whIds, stockNow } from './data.js';
+import { BAG_FROM, countOf } from './core.js';
+import { bySlug, kinds, birds, warehouses, myWhs } from './data.js';
 import { ic } from './icons.js';
 import { src, isPack } from './images.js';
 
-export { ic, num, weight, packName, packCount, readAmount, words, kinds };
+export { ic, num, weight, packName, packCount, readAmount, words, kinds, birds };
 export const root = document.documentElement.dataset.root;
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const fa = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
 /** One photo in its frame; without a photo, a camera sign. */
 export const frame = (ref, cls = '') => `<span class="pic ${cls}${isPack(ref) || !ref ? '' : ' fill'}">${src(ref) ? `<img src="${src(ref, true)}" alt="">` : ic('camera')}</span>`;
-export const pic = slug => frame(bySlug[slug].gallery[0], bySlug[slug].tone);
+export const pic = slug => frame(bySlug[slug]?.gallery[0], bySlug[slug]?.tone);
 
 const one = n => num(Math.round(n * 10) / 10);
 /** Splits a figure into value and unit, for large numerals. */
@@ -28,10 +26,10 @@ export const reasons = { waste: 'ضایعات', count: 'اشتباه شمارش'
 export const types = {
   in: { name: 'فاکتور خرید', list: 'ورود کالا', verb: 'ورود', party: 'تأمین‌کننده', icon: 'arrow-down-to-line' },
   out: { name: 'فاکتور فروش', list: 'خروج کالا', verb: 'خروج', party: 'مشتری', icon: 'arrow-up-from-line' },
-  move: { name: 'جابه‌جایی', verb: 'جابه‌جایی', icon: 'arrow-left-right' },
-  pack: { name: 'بسته‌بندی', verb: 'بسته‌بندی', icon: 'package-open' },
+  move: { name: 'جابه‌جایی', list: 'جابه‌جایی بین انبارها', verb: 'جابه‌جایی', icon: 'arrow-left-right' },
+  pack: { name: 'تبدیل کیسه به بسته', list: 'تبدیل کیسه به بسته', verb: 'تبدیل', icon: 'package-open' },
   back: { name: 'مرجوعی', verb: 'مرجوعی', icon: 'undo-2' },
-  fix: { name: 'اصلاح موجودی', verb: 'اصلاح', icon: 'pencil' },
+  fix: { name: 'اصلاح موجودی', list: 'اصلاح موجودی', verb: 'اصلاح', icon: 'pencil' },
   open: { name: 'موجودی اول', verb: 'موجودی اول', icon: 'warehouse' },
 };
 
@@ -87,13 +85,24 @@ document.addEventListener('pointerdown', e => { for (const c of document.querySe
 /* form controls */
 export const seg = (name, options, value) => `<div class="seg" role="radiogroup">${Object.entries(options).map(([v, t]) => `<label><input type="radio" name="${name}" value="${v}"${v === String(value) ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
 export const select = (attrs, options, value) => `<span class="select"><select ${attrs}>${options.map(([v, t]) => `<option value="${v}"${String(v) === String(value) ? ' selected' : ''}>${t}</option>`).join('')}</select>${ic('chevron-down')}</span>`;
-export const whSelect = (attrs, value) => select(attrs, whIds.map(w => [w, warehouses[w]]), value);
+export const whSelect = (attrs, value) => select(attrs, myWhs().map(w => [w, warehouses[w]]), value);
 export const amount = (attrs, value, unit, label) => `<span class="amount"><input ${attrs} inputmode="decimal" autocomplete="off" value="${value ? num(value) : ''}" placeholder="۰" aria-label="${label}">${unit ? `<i>${unit}</i>` : ''}</span>`;
 /** Number typed in a field; 0 when empty, NaN when it is not a number. */
 export const typed = input => input.value.trim() === '' ? 0 : readAmount(input.value);
 export const typedInt = input => { const n = typed(input); return Number.isInteger(n) ? n : NaN; };
-// Tidy a number when the field is left.
-document.addEventListener('focusout', e => { if (e.target.matches?.('.amount input')) { const n = readAmount(e.target.value); if (n) e.target.value = num(n); } });
+/** Groups a number by three digits while it is typed, and keeps the caret where it was. */
+function groupTyped(input) {
+  const strip = t => latin(t).replace(/[\s٬,،]/g, '').replace(/[٫/]/, '.'), t = strip(input.value);
+  if (!t || !/^\d*\.?\d*$/.test(t)) return;
+  const [whole, part] = t.split('.'), text = fa(whole.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '٬')) + (part === undefined ? '' : `٫${fa(part)}`);
+  if (text === input.value) return;
+  let after = strip(input.value.slice(input.selectionEnd ?? input.value.length)).length, at = text.length;
+  while (after > 0 && at > 0) if (text[--at] !== '٬') after--;
+  input.value = text;
+  if (document.activeElement === input) input.setSelectionRange(at, at);
+}
+// Runs before the page's own handlers, which then read the tidy value.
+document.addEventListener('input', e => { if (e.target.matches?.('.amount input')) groupTyped(e.target); }, true);
 document.addEventListener('focusin', e => { if (e.target.matches?.('.amount input')) e.target.select(); });
 
 export const empty = (title, text = '') => `<div class="empty">${ic('search')}<b>${title}</b>${text ? `<p>${text}</p>` : ''}</div>`;
@@ -126,27 +135,86 @@ export const ask = (title, text, yes) => new Promise(done => {
   d.addEventListener('close', () => done(d.returnValue === 'yes'));
 });
 
-/** Product chooser with search, made for long catalogues. Resolves to a slug or null. */
-export const choose = (wh, skip = []) => new Promise(done => {
-  let picked = null, kind = '', at = 0, found = [];
-  const stock = stockNow();
-  const d = dialog('chooser', `<header><label class="searchbox">${ic('search')}<input type="search" placeholder="نام کالا یا پرنده" aria-label="جست‌وجوی کالا" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="found"></label><button type="button" class="icon" data-close aria-label="بستن">${ic('x')}</button></header>
-    ${seg('kind', { '': 'همه', ...kinds }, '')}<ul id="found" role="listbox"></ul>`);
-  const input = d.querySelector('input[type=search]'), ul = d.querySelector('ul');
-  const mark = () => { [...ul.children].forEach((li, i) => li.setAttribute('aria-selected', i === at)); const li = ul.children[at]; li?.scrollIntoView({ block: 'nearest' }); if (li?.id) input.setAttribute('aria-activedescendant', li.id); };
+/* one pattern for every page: head, tables, sections, search boxes and rows of goods */
+
+/** Page head. `back` is [address, text]. */
+export const head = ({ back, title, sub = '', acts = '' }) => `<div class="head noprint"><div>${back ? `<a class="back" href="#/${back[0]}">${ic('chevron-right')}${back[1]}</a>` : ''}<h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+export const section = (title, body, act = '', cls = '') => `<section class="card ${cls}"><div class="cardhead"><h2>${title}</h2>${act}</div>${body}</section>`;
+
+/** First cell of every table: a picture if there is one, a name and a small line. */
+export const mainCell = (title, sub = '', href = '', img = '') => { const t = `${img}<span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>`; return href ? `<a class="maincell" href="#/${href}">${t}</a>` : `<span class="maincell">${t}</span>`; };
+/**
+ * Every table of the panel. `cols` are [heading, class], class: '' | 'state' | 'n' (a figure) | 'sum' (the main figure) | 'wide' | 'act'.
+ * `rows` are { cells, go, off }. On a phone each row becomes a card with the headings beside the values.
+ */
+export const table = (cols, rows) => `<table class="rows"><thead><tr>${cols.map(([t, c]) => `<th${c ? ` class="${c}"` : ''}>${t}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr${r.go ? ` data-go="${r.go}"` : ''}${r.off ? ' class="off"' : ''}>${r.cells.map((x, i) => `<td${i ? ` data-l="${cols[i][0]}"` : ''} class="${i ? cols[i][1] ?? '' : 'main'}${x === '' || x === null || x === undefined ? ' none' : ''}">${x ?? ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+/** Opens the row that was clicked. Links and buttons in it keep their own job. */
+export const openRow = e => { const r = e.target.closest('[data-go]'); if (r && !e.target.closest('a,button')) location.hash = `#/${r.dataset.go}`; };
+export const stats = list => `<div class="stats" style="--n:${list.length}">${list.map(([t, v, s = '', cls = '']) => `<div class="card ${cls}"><h3>${t}</h3><p class="big">${figure(v)}</p>${s ? `<small>${s}</small>` : ''}</div>`).join('')}</div>`;
+/** Where something stands on its way. `at` is the step under way; everything before it is done. */
+export const steps = (list, at) => `<ol class="steps noprint">${list.map(([t, s], i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><i>${i < at ? ic('check') : fa(i + 1)}</i><span><b>${t}</b><small>${s ?? ''}</small></span></li>`).join('')}</ol>`;
+
+/**
+ * A list page: head, tabs, search, filters, one table and pages. `c.view` keeps what was chosen.
+ * c.items(view) gives the filtered rows, c.row(item) one table row, c.selects are [name, label, options].
+ */
+export function listPage(main, c) {
+  const v = c.view, PER = 20; v.page ??= 0; v.q ??= '';
+  main.innerHTML = `${head({ title: c.title, sub: c.sub, acts: c.acts })}${c.top ?? ''}
+    <div class="filters">${c.tabs ? seg('tab', c.tabs, v.tab ?? '') : ''}<label class="searchbox">${ic('search')}<input type="search" data-q placeholder="${c.hint}" aria-label="جست‌وجو" value="${esc(v.q)}"></label>${(c.selects ?? []).map(([n, label, options]) => select(`data-select="${n}" aria-label="${label}"`, options, v[n] ?? '')).join('')}</div>
+    <div class="card list"><p class="count" data-count></p><div data-list></div></div>`;
   const draw = () => {
-    found = search(products.filter(p => p.active).filter(p => !kind || p.kind === kind), input.value).filter(p => !skip.includes(p.slug)); at = 0;
-    ul.innerHTML = found.map((p, i) => `<li role="option" id="o${i}" data-i="${i}">${pic(p.slug)}<div><b>${esc(p.name)}</b><small>${fa(esc(p.code))}</small></div><em>${kilo(cellGrams(cellSum(stock, wh ? [wh] : whIds, p.slug)))}</em></li>`).join('') || `<li class="none">کالایی با این نام نیست</li>`;
+    const all = c.items(v), pages = Math.ceil(all.length / PER); v.page = Math.max(0, Math.min(v.page, pages - 1));
+    main.querySelector('[data-count]').textContent = all.length ? c.count(all) : '';
+    main.querySelector('[data-list]').innerHTML = all.length ? table(c.cols, all.slice(v.page * PER, (v.page + 1) * PER).map(c.row)) + pager(v.page, pages) : empty(c.none ?? 'چیزی پیدا نشد', 'جست‌وجو یا فیلتر را تغییر دهید.');
+  };
+  draw();
+  main.oninput = e => { if (e.target.matches('[data-q]')) { v.q = e.target.value; v.page = 0; draw(); } };
+  main.onchange = e => { if (e.target.name === 'tab') v.tab = e.target.value; else if (e.target.dataset.select) v[e.target.dataset.select] = e.target.value; else return; v.page = 0; draw(); };
+  main.onclick = e => {
+    const p = e.target.closest('[data-page]');
+    if (p) { v.page = Number(p.dataset.page); draw(); scrollTo(0, 0); } else if (c.click?.(e, draw)) return; else openRow(e);
+  };
+  return draw;
+}
+
+/**
+ * A search box with its results under it: the one way to choose goods or a person.
+ * list(text) gives [{ id, html }]; more(text) gives the label of a "new" row, or nothing.
+ */
+export function finder(el, { hint, list, onPick, more, onMore }) {
+  const id = `f${Math.random().toString(36).slice(2, 8)}`; let found = [], at = 0, extra = '';
+  el.className = 'finder';
+  el.innerHTML = `<label class="searchbox">${ic('search')}<input type="search" placeholder="${hint}" aria-label="${hint}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="${id}"></label><ul id="${id}" role="listbox" hidden></ul>`;
+  const input = el.querySelector('input'), ul = el.querySelector('ul');
+  const mark = () => { [...ul.children].forEach((li, i) => li.setAttribute('aria-selected', i === at)); const li = ul.children[at]; li?.scrollIntoView({ block: 'nearest' }); if (li?.id) input.setAttribute('aria-activedescendant', li.id); };
+  const show = on => { ul.hidden = !on; input.setAttribute('aria-expanded', on); if (on) draw(); };
+  const draw = () => {
+    found = list(input.value).slice(0, 60); extra = more?.(input.value) ?? ''; at = 0;
+    ul.innerHTML = found.map((x, i) => `<li role="option" id="${id}-${i}" data-n="${i}">${x.html}</li>`).join('') + (extra ? `<li role="option" id="${id}-more" class="more" data-n="more">${ic('plus')}${extra}</li>` : '') || '<li class="none">چیزی پیدا نشد</li>';
     mark();
   };
-  draw(); input.focus();
-  input.oninput = draw;
-  d.onchange = e => { if (e.target.name === 'kind') { kind = e.target.value; draw(); } };
+  const take = i => { const text = input.value, hit = found[i]; input.value = ''; show(false); if (hit) onPick(hit.id); else if (extra) onMore(text.trim()); };
+  input.onfocus = input.onclick = () => { if (ul.hidden) show(true); };
+  input.oninput = e => { e.stopPropagation(); show(true); };
   input.onkeydown = e => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = Math.max(0, Math.min(found.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1))); mark(); }
-    if (e.key === 'Enter' && found[at]) { e.preventDefault(); picked = found[at].slug; d.close(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (ul.hidden) return show(true); at = Math.max(0, Math.min(ul.children.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1))); mark(); }
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (!ul.hidden && (found.length || extra)) take(at); }
+    if (e.key === 'Escape' && !ul.hidden) { e.preventDefault(); show(false); }
   };
-  ul.onclick = e => { const li = e.target.closest('[data-i]'); if (li) { picked = found[li.dataset.i].slug; d.close(); } };
-  d.querySelector('[data-close]').onclick = () => d.close();
-  d.addEventListener('close', () => done(picked));
-});
+  // Keeps the focus in the box while a result is pressed.
+  ul.onmousedown = e => e.preventDefault();
+  ul.onclick = e => { e.stopPropagation(); const li = e.target.closest('[data-n]'); if (li) take(li.dataset.n === 'more' ? found.length : Number(li.dataset.n)); };
+  input.onblur = () => show(false);
+  return input;
+}
+export const field = (label, control, cls = '') => `<label class="f ${cls}"><span>${label}</span>${control}</label>`;
+export const result = (label, attr) => `<div class="f"><span>${label}</span><output ${attr}></output></div>`;
+/** One chosen product in a form: the same head, fields and notes everywhere. */
+export const goodRow = (i, slug, { sub = '', fields, foot = '', drop = true }) => `<li class="good" data-i="${i}"><header>${pic(slug)}<div><b>${esc(bySlug[slug]?.name ?? 'محصول حذف‌شده')}</b><small data-sub>${sub}</small></div>${drop ? `<button type="button" class="icon" data-del aria-label="حذف ${esc(bySlug[slug]?.name)}">${ic('trash-2')}</button>` : ''}</header><div class="inputs">${fields}</div><div class="foot">${foot}<p data-plan></p></div></li>`;
+/** Every data entry page: cards on one side, the summary and the save button on the other. */
+export const formPage = ({ back, title, sub, cards, sum, extra = '', save, green = true, after = '' }) => `<form class="entry" novalidate>${head({ back, title, sub })}<div class="cols"><div>${cards}</div><aside class="card bill"><h2>خلاصه</h2><dl>${sum.map(([t, a, c = '']) => `<div class="${c}"><dt>${t}</dt><dd ${a}></dd></div>`).join('')}</dl>${extra}<p class="msg" role="alert" data-msg></p><button class="btn green wide" type="submit" data-submit>${save}</button>${after}</aside></div></form>`;
+export const goodsCard = (whLabel, wh, note = '') => section('کالاها', `<div data-find></div>${note ? `<p class="hint">${note}</p>` : ''}<ul class="goods" data-lines></ul>`, whLabel ? `<label class="inline">${whLabel}${whSelect('data-wh', wh)}</label>` : '');
+/** Stock groups of one product as options: every real weight apart, then loose. */
+export const groupKey = u => `${u.size}:${u.w}`;
+export const groups = cell => [...cell.units].filter(u => u.n).sort((a, b) => b.size - a.size || b.w - a.w).map(u => [groupKey(u), packName(u.w), u]).concat(cell.loose ? [['loose', 'فله', null]] : []);

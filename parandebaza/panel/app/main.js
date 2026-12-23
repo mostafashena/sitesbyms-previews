@@ -1,49 +1,50 @@
 // Sign-in, frame and routes.
-import { ic, root, toast, ask, esc, fullDate } from './ui.js';
-import { me, signIn, signOut, reset } from './data.js';
+import { ic, root, toast, ask, esc, fullDate, empty } from './ui.js';
+import { me, signIn, signOut, reset, can } from './data.js';
+import { perms, roleText } from './access-core.js';
 import { dashboard } from './dashboard.js';
-import { invoices, invoice } from './invoices.js';
+import { docList } from './lists.js';
+import { docPage } from './doc.js';
 import { entryForm, dropEntry } from './entry-form.js';
 import { saleForm, dropSale } from './sale-form.js';
+import { stockForm, dropStockForms } from './stock-forms.js';
 import { prepare } from './prepare.js';
 import { amend } from './amend.js';
-import { fixes, fixForm, dropFix } from './fixes.js';
 import { personList, personPage } from './people.js';
 import { stockPage } from './stock.js';
 import { productList, productPage } from './products.js';
 import { productForm, dropDraft } from './product-form.js';
+import { userList, userForm } from './users.js';
 import { ready } from './images.js';
-import { moves, moveForm, packs, packForm, dropMoves } from './moves.js';
 
 const app = document.getElementById('app');
+// [address, icon, name, needed permission]
 const menu = [
-  ['', 'layout-dashboard', 'داشبورد'],
-  ['products', 'tag', 'محصولات'],
-  ['in', 'arrow-down-to-line', 'ورود کالا'],
-  ['out', 'arrow-up-from-line', 'خروج کالا'],
-  ['stock', 'warehouse', 'انبار'],
-  ['moves', 'arrow-left-right', 'جابه‌جایی'],
-  ['fixes', 'clipboard-check', 'اصلاح موجودی'],
-  ['packs', 'package-open', 'بسته‌بندی'],
-  ['suppliers', 'handshake', 'تأمین‌کننده‌ها'],
-  ['customers', 'users', 'مشتری‌ها'],
+  ['', 'layout-dashboard', 'داشبورد'], ['products', 'tag', 'محصولات'], ['stock', 'warehouse', 'انبار'], null,
+  ['in', 'arrow-down-to-line', 'ورود کالا', 'in'], ['out', 'arrow-up-from-line', 'خروج کالا', ['out', 'send']], null,
+  ['moves', 'arrow-left-right', 'جابه‌جایی', 'stock'], ['fixes', 'clipboard-check', 'اصلاح موجودی', 'stock'], ['packs', 'package-open', 'تبدیل کیسه به بسته', 'stock'], null,
+  ['suppliers', 'handshake', 'تأمین‌کننده‌ها', 'in'], ['customers', 'users', 'مشتری‌ها', 'out'], ['users', 'shield-check', 'کاربران', 'users'],
 ];
-// address -> [title, page, menu item]
+const may = need => !need || [need].flat().some(can);
+const list = type => main => docList(main, type), form = type => main => stockForm(main, type);
+// address -> [title, page, menu item, needed permission]
 const routes = [
   [/^$/, 'داشبورد', dashboard, ''],
-  [/^(in)$/, 'ورود کالا', invoices, 'in'], [/^(out)$/, 'خروج کالا', invoices, 'out'],
-  [/^in\/(new|draft-\w+)$/, 'فاکتور خرید', entryForm, 'in'], [/^out\/(new)$/, 'فروش حضوری و تلفنی', saleForm, 'out'],
-  [/^prepare\/(out-\d+)$/, 'آماده‌سازی و ارسال', prepare, 'out'],
-  [/^(back\/(?:in|out)-\d+|fix\/in-\d+)$/, 'مرجوعی و اصلاح', amend, null],
-  [/^(suppliers|customers)$/, 'تأمین‌کننده‌ها و مشتری‌ها', personList, null], [/^((?:suppliers|customers)\/\w+)$/, 'تأمین‌کننده‌ها و مشتری‌ها', personPage, null],
-  [/^fixes$/, 'اصلاح موجودی', fixes, 'fixes'], [/^fixes\/new$/, 'اصلاح تازه', fixForm, 'fixes'],
-  [/^((?:in|out)-\d+)$/, 'فاکتور', invoice, null],
+  [/^products$/, 'محصولات', productList, 'products'], [/^products\/(new)$/, 'محصول تازه', productForm, 'products', 'products'],
+  [/^products\/([\w-]+)\/edit$/, 'ویرایش محصول', productForm, 'products', 'products'], [/^products\/([\w-]+)$/, 'محصول', productPage, 'products'],
   [/^stock$/, 'انبار', stockPage, 'stock'],
-  [/^products$/, 'محصولات', productList, 'products'], [/^products\/(new)$/, 'محصول تازه', productForm, 'products'],
-  [/^products\/([\w-]+)\/edit$/, 'ویرایش محصول', productForm, 'products'], [/^products\/([\w-]+)$/, 'محصول', productPage, 'products'],
-  [/^moves$/, 'جابه‌جایی بین انبارها', moves, 'moves'], [/^moves\/new$/, 'جابه‌جایی تازه', moveForm, 'moves'],
-  [/^packs$/, 'بسته‌بندی', packs, 'packs'], [/^packs\/new$/, 'بسته‌بندی تازه', packForm, 'packs'],
+  [/^in$/, 'ورود کالا', list('in'), 'in', 'in'], [/^in\/(new|draft-\w+)$/, 'ثبت فاکتور خرید', entryForm, 'in', 'in'],
+  [/^out$/, 'خروج کالا', list('out'), 'out', ['out', 'send']], [/^out\/new$/, 'ثبت سفارش', saleForm, 'out', 'out'],
+  [/^prepare\/(out-\d+)$/, 'آماده‌سازی و ارسال', prepare, 'out', 'send'], [/^(back\/(?:in|out)-\d+|fix\/in-\d+)$/, 'مرجوعی و اصلاح', amend, null],
+  [/^moves$/, 'جابه‌جایی', list('move'), 'moves', 'stock'], [/^moves\/new$/, 'جابه‌جایی تازه', form('move'), 'moves', 'stock'],
+  [/^fixes$/, 'اصلاح موجودی', list('fix'), 'fixes', 'stock'], [/^fixes\/new$/, 'اصلاح تازه', form('fix'), 'fixes', 'stock'],
+  [/^packs$/, 'تبدیل کیسه به بسته', list('pack'), 'packs', 'stock'], [/^packs\/new$/, 'تبدیل کیسه به بسته', form('pack'), 'packs', 'stock'],
+  [/^((?:in|out|move|fix|pack|back)-\d+)$/, 'سند', docPage, null],
+  [/^(suppliers)$/, 'تأمین‌کننده‌ها', personList, 'suppliers', 'in'], [/^(customers)$/, 'مشتری‌ها', personList, 'customers', 'out'],
+  [/^(suppliers\/\w+)$/, 'تأمین‌کننده', personPage, 'suppliers', 'in'], [/^(customers\/\w+)$/, 'مشتری', personPage, 'customers', 'out'],
+  [/^users$/, 'کاربران', userList, 'users', 'users'], [/^users\/(\w+)$/, 'کاربر', userForm, 'users', 'users'],
 ];
+const sections = { in: 'in', out: 'out', move: 'moves', fix: 'fixes', pack: 'packs', back: '' };
 
 function login() {
   document.title = 'ورود به پنل | پرنده بازا';
@@ -75,11 +76,11 @@ function frame() {
   app.className = 'frame';
   app.innerHTML = `<a class="skip" href="#main">رفتن به محتوا</a>
     <aside class="side"><a class="logo" href="#/"><img src="${root}assets/img/logo-horizontal-on-green.svg" alt="پرنده بازا" width="190" height="70"></a>
-      <nav aria-label="بخش‌ها">${menu.map(([r, i, t]) => `<a href="#/${r}" data-r="${r}">${ic(i)}${t}</a>`).join('')}</nav>
-      <div class="me"><span>${name.slice(0, 1)}</span><div><b>${name}</b><small>مدیر</small></div><button type="button" class="icon" data-out aria-label="خروج از حساب" title="خروج از حساب">${ic('log-out')}</button></div>
-      <button type="button" class="again" data-reset>${ic('rotate-ccw')}بازگرداندن داده‌های نمونه</button></aside>
+      <nav aria-label="بخش‌ها">${menu.map(x => !x ? '<hr>' : may(x[3]) ? `<a href="#/${x[0]}" data-r="${x[0]}">${ic(x[1])}${x[2]}</a>` : '').join('').replace(/(<hr>)+(?=<hr>|$)/g, '')}</nav>
+      <div class="me"><span>${name.slice(0, 1)}</span><div><b>${name}</b><small>${me().owner ? 'مدیر' : roleText(me())}</small></div><button type="button" class="icon" data-out aria-label="خروج از حساب" title="خروج از حساب">${ic('log-out')}</button></div>
+      ${can('users') ? `<button type="button" class="again" data-reset>${ic('rotate-ccw')}بازگرداندن داده‌های نمونه</button>` : ''}</aside>
     <div class="body"><header class="bar"><button type="button" class="icon burger" aria-label="منو" aria-expanded="false">${ic('menu')}</button><a class="mark" href="#/" aria-label="داشبورد"><img src="${root === './' ? 'panel/' : ''}app/img/mark.svg" alt="" width="44" height="44"></a><p data-title></p>
-      <div class="fast"><a class="btn green" href="#/in/new">${ic('arrow-down-to-line')}<span>ورود کالا</span></a><a class="btn yellow" href="#/out/new">${ic('arrow-up-from-line')}<span>خروج کالا</span></a></div></header>
+      <div class="fast">${can('in') ? `<a class="btn green" href="#/in/new">${ic('arrow-down-to-line')}<span>ورود کالا</span></a>` : ''}${can('out') ? `<a class="btn yellow" href="#/out/new">${ic('arrow-up-from-line')}<span>خروج کالا</span></a>` : ''}</div></header>
       <main id="main" tabindex="-1"></main></div><div class="shade" hidden></div>`;
   const side = app.querySelector('.side'), burger = app.querySelector('.burger'), shade = app.querySelector('.shade');
   const open = on => { side.classList.toggle('on', on); shade.hidden = !on; burger.setAttribute('aria-expanded', on); if (on) side.querySelector('nav a').focus(); };
@@ -88,11 +89,15 @@ function frame() {
   side.addEventListener('click', e => { if (e.target.closest('a')) open(false); });
   side.addEventListener('keydown', e => { if (e.key === 'Escape' && !shade.hidden) { open(false); burger.focus(); } });
   app.querySelector('.skip').onclick = e => { e.preventDefault(); document.getElementById('main').focus(); };
-  app.querySelector('[data-out]').onclick = () => { signOut(); draw(); };
-  app.querySelector('[data-reset]').onclick = async () => {
-    if (await ask('داده‌های نمونه برگردد؟', 'همه محصول‌ها، فاکتورها و سفارش‌هایی که در این مرورگر ثبت کرده‌اید پاک می‌شود.', 'پاک کردن و برگرداندن')) { reset(); dropDraft(); dropEntry(); dropSale(); dropFix(); dropMoves(); location.hash = '#/'; draw(); toast('داده‌های نمونه برگشت'); }
+  app.querySelector('[data-out]').onclick = () => { signOut(); dropForms(); location.hash = '#/'; draw(); };
+  const again = app.querySelector('[data-reset]');
+  if (again) again.onclick = async () => {
+    if (await ask('داده‌های نمونه برگردد؟', 'همه محصول‌ها، فاکتورها و سفارش‌هایی که در این مرورگر ثبت کرده‌اید پاک می‌شود.', 'پاک کردن و برگرداندن')) { reset(); dropForms(); location.hash = '#/'; draw(); toast('داده‌های نمونه برگشت'); }
   };
 }
+
+const dropForms = () => { dropDraft(); dropEntry(); dropSale(); dropStockForms(); };
+addEventListener('pb:user', () => { app.className = ''; });
 
 let shown = null;
 function draw() {
@@ -101,15 +106,15 @@ function draw() {
   const path = location.hash.replace(/^#\/?/, '');
   const hit = routes.find(r => r[0].test(path));
   if (!hit) { location.replace('#/'); return; }
-  const [re, title, page, item] = hit, arg = path.match(re)[1];
+  const [re, title, page, item, need] = hit, arg = path.match(re)[1];
   const main = document.getElementById('main');
   main.onclick = main.oninput = main.onchange = main.onsubmit = main.onkeydown = null;
   main.className = '';
-  const on = item ?? arg.match(/suppliers|customers|in|out/)[0];
+  const on = item ?? sections[arg.match(/^(?:back|fix)\/(in|out)/)?.[1] ?? arg.split('-')[0]];
   for (const a of app.querySelectorAll('.side nav a')) a.toggleAttribute('aria-current', a.dataset.r === on);
   app.querySelector('[data-title]').textContent = fullDate(Date.now());
   document.title = `${title} | پنل پرنده بازا`;
-  page(main, arg);
+  if (may(need)) page(main, arg); else main.innerHTML = empty('به این بخش دسترسی ندارید', `برای «${[need].flat().map(p => perms[p][0]).join('» یا «')}» از مدیر دسترسی بگیرید.`);
   if (shown !== null && shown !== path) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
   shown = path;
 }

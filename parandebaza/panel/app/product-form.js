@@ -1,15 +1,15 @@
 // New product and edit: details, photo gallery, sizes with their own photo.
-import { products, bySlug, docs, sizesUsed, productUsed, saveProduct, setActive, removeProduct } from './data.js';
+import { products, bySlug, kinds, birds, docs, sizesUsed, productUsed, saveProduct, setActive, removeProduct } from './data.js';
 import { problems, nextCode } from './products-core.js';
-import { birds } from '../../assets/catalog.js';
+import { editNames } from './names.js';
 import { addPhoto, src, isPack } from './images.js';
-import { ic, kinds, weight, packName, select, frame, typed, num, fa, esc, dialog, ask, toast, empty } from './ui.js';
+import { ic, weight, packName, select, frame, typed, num, fa, esc, dialog, ask, toast, empty, head } from './ui.js';
 
 const COMMON = [200, 500, 1_000, 5_000, 25_000, 50_000];
 let draft = null; // { key, p }: kept while the panel is open, so leaving the page does not lose the entry
 export const dropDraft = () => { draft = null; };
 
-const fresh = () => ({ slug: `p${Date.now().toString(36)}`, code: nextCode(products), name: '', kind: 'millet', birds: [], text: '', use: '', contents: '', tone: 'green', active: true, site: true, gallery: [], packs: [], loose: { code: '', photo: null } });
+const fresh = () => ({ slug: `p${Date.now().toString(36)}`, code: nextCode(products), name: '', kind: Object.keys(kinds)[0], birds: [], text: '', use: '', contents: '', tone: 'green', active: true, site: true, gallery: [], packs: [], loose: { code: '', photo: null } });
 /** Starts a new product from another one: a second variety or grade usually shares everything but its name and stock. */
 export function copyProduct(from) {
   const p = structuredClone(from), n = fresh();
@@ -24,13 +24,13 @@ export function productForm(main, slug) {
   const p = draft.p, locked = old ? sizesUsed(slug) : new Set(), used = !!old && productUsed(slug);
   let sample = null; // size chosen in the site preview
 
-  main.innerHTML = `<form class="entry product" novalidate><div class="head"><div><a class="back" href="#/products${old ? `/${slug}` : ''}">${ic('chevron-right')}${old ? esc(old.name) : 'محصولات'}</a><h1>${old ? 'ویرایش محصول' : 'محصول تازه'}</h1></div></div>
+  main.innerHTML = `<form class="entry product" novalidate>${head({ back: old ? [`products/${slug}`, esc(old.name)] : ['products', 'محصولات'], title: old ? 'ویرایش محصول' : 'محصول تازه' })}
     <div class="cols"><div>
       <section class="card" data-s="name code"><h2>مشخصات</h2><div class="fields spec">
         <label class="f wide">نام محصول<input data-f="name" value="${esc(p.name)}" autocomplete="off" placeholder="مثلاً ارزن سفید ایرانی، درجه ۱"></label>
         <label class="f">کد<input data-f="code" value="${esc(p.code)}" autocomplete="off" dir="ltr"></label>
-        <label class="f">دسته${select('data-kind', Object.entries(kinds), p.kind)}</label>
-        <fieldset class="f all"><legend>مناسب کدام پرنده</legend><div class="picksome">${Object.entries(birds).map(([k, b]) => `<label><input type="checkbox" data-bird="${k}"${p.birds.includes(k) ? ' checked' : ''}><span>${b.name}</span></label>`).join('')}</div></fieldset>
+        <div class="f">دسته<span class="withbtn"><span data-kinds></span><button type="button" class="icon" data-names="kinds" aria-label="افزودن و ویرایش دسته‌ها" title="افزودن و ویرایش دسته‌ها">${ic('plus')}</button></span></div>
+        <fieldset class="f all"><legend>مناسب کدام پرنده</legend><div class="picksome" data-birds></div></fieldset>
         <label class="f all">توضیح<textarea data-f="text" rows="3">${esc(p.text)}</textarea></label></div><p class="msg" data-e="name code"></p></section>
       <section class="card"><h2>عکس‌ها</h2><p class="hint">عکس اول، کاور محصول است. برای تغییر ترتیب، عکس را بکشید.</p>
         <ul class="gallery" data-gallery></ul><input type="file" accept="image/*" multiple hidden data-file><p class="msg" data-e="gallery"></p></section>
@@ -43,6 +43,13 @@ export function productForm(main, slug) {
         ${old ? `<button type="button" class="btn soft wide" data-active>${old.active ? 'غیرفعال کردن محصول' : 'فعال کردن محصول'}</button>${used ? '<p class="hint">این محصول تراکنش دارد و حذف نمی‌شود.</p>' : `<button type="button" class="btn soft bad wide" data-remove>${ic('trash-2')}حذف محصول</button>`}` : ''}</section></aside></div></form>`;
 
   const $ = s => main.querySelector(s), gal = $('[data-gallery]'), packs = $('[data-packs]'), file = $('[data-file]');
+  const drawNames = () => {
+    if (!kinds[p.kind]) [p.kind] = Object.keys(kinds);
+    p.birds = p.birds.filter(b => birds[b]);
+    $('[data-kinds]').innerHTML = select('data-kind aria-label="دسته"', Object.entries(kinds).map(([k, n]) => [k, esc(n)]), p.kind);
+    $('[data-birds]').innerHTML = Object.entries(birds).map(([k, n]) => `<label><input type="checkbox" data-bird="${k}"${p.birds.includes(k) ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('') + `<button type="button" class="new" data-names="birds">${ic('plus')}پرنده تازه</button>`;
+  };
+  drawNames();
   const clear = () => { main.querySelectorAll('.msg').forEach(m => { m.textContent = ''; }); };
 
   const drawPreview = () => {
@@ -133,6 +140,7 @@ export function productForm(main, slug) {
   };
   main.onclick = async e => {
     const hit = s => e.target.closest(s), k = packAt(e.target);
+    if (hit('[data-names]')) { const which = hit('[data-names]').dataset.names, key = await editNames(which); if (typeof key === 'string') { if (which === 'kinds') p.kind = key; else p.birds.push(key); } drawNames(); return; }
     if (hit('[data-upload]')) return file.click();
     if (hit('[data-drop]')) { const i = [...gal.children].indexOf(hit('li')); p.gallery.splice(i, 1); clear(); drawGallery(); (gal.children[Math.min(i, p.gallery.length - 1)]?.querySelector('[data-drop]') ?? gal.querySelector('[data-upload]')).focus(); return; }
     if (hit('[data-photo]')) return choosePhoto(k);
@@ -155,7 +163,7 @@ export function productForm(main, slug) {
       const f = bad[0][0], el = f === 'gallery' ? gal.querySelector('[data-upload]') : f === 'packs' ? packs.querySelector('input') : $(`[data-f="${f}"]`);
       el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' }); return;
     }
-    const clean = saveProduct({ ...p, name: p.name.trim(), code: p.code.trim(), text: p.text.trim(), use: p.birds.map(b => birds[b].name).join('، '), packs: p.packs.map(({ unit, fresh, ...k }) => k) });
+    const clean = saveProduct({ ...p, name: p.name.trim(), code: p.code.trim(), text: p.text.trim(), use: p.birds.map(b => birds[b]).join('، '), packs: p.packs.map(({ unit, fresh, ...k }) => k) });
     draft = null; toast(old ? 'تغییرها ذخیره شد' : 'محصول ساخته شد'); location.hash = `#/products/${clean.slug}`;
   };
 }

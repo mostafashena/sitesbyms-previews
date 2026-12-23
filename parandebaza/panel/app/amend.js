@@ -2,11 +2,11 @@
 //   back/in-N   goods go back to the supplier
 //   fix/in-N    a purchase was recorded wrongly
 //   back/out-N  goods come back from a customer; sound ones are available again, damaged ones are waste
-import { docById, docs, bySlug, warehouses, freeNow, record } from './data.js';
+import { docById, docs, bySlug, warehouses, freeNow, record, can, mine } from './data.js';
 import { gramsOf, cost, BAG_FROM } from './core.js';
 import { standing, fixLine, extraPerKg } from './buying-core.js';
 import { paidShare } from './orders-core.js';
-import { ic, amount, typed, typedInt, kilo, money, num, fa, pic, packName, contents, esc, toast, empty } from './ui.js';
+import { ic, amount, typed, typedInt, kilo, money, num, fa, packName, contents, esc, toast, empty, field, goodRow, goodsCard, formPage } from './ui.js';
 
 const key = u => `${u.size}:${u.w}`;
 const texts = {
@@ -17,7 +17,7 @@ const texts = {
 
 export function amend(main, arg) {
   const [act, id] = arg.split('/'), d = docById(id), how = act === 'fix' ? 'fix' : id.startsWith('out') ? 'customer' : 'supplier', fix = how === 'fix', sale = how === 'customer';
-  if (!d) { main.innerHTML = empty('این فاکتور پیدا نشد'); return; }
+  if (!d || !mine(d) || !can(sale ? 'out' : 'in') || (!sale && !can('cost'))) { main.innerHTML = empty('این فاکتور پیدا نشد'); return; }
   const [title, sumName, hint, button, done] = texts[how], was = standing(docs(), d), share = sale ? paidShare(d) : 1;
   const none = l => l.units.map(u => ({ ...u, n: 0 }));
   const st = was.map(l => fix ? { units: l.units.map(u => ({ ...u })), loose: l.loose, perKg: l.perKg } : { units: none(l), loose: 0, bad: none(l), badLoose: 0 });
@@ -26,18 +26,17 @@ export function amend(main, arg) {
 
   const fields = l => {
     const list = l.units.filter(u => u.n > 0), loose = fix ? !l.size : l.loose > 0;
-    if (sale) return list.map(u => `<div class="f pair">${packName(u.w)}، از ${num(u.n)}<span>${amount(`data-u="${key(u)}"`, 0, 'سالم', `${packName(u.w)} سالم`)}${amount(`data-u="${key(u)}" data-bad`, 0, 'ضایعات', `${packName(u.w)} ضایعات`)}</span></div>`).join('')
-      + (loose ? `<div class="f pair">فله، از ${kilo(l.loose)}<span>${amount('data-loose', 0, 'سالم', 'فله سالم به کیلو')}${amount('data-loose data-bad', 0, 'ضایعات', 'فله ضایعات به کیلو')}</span></div>` : '');
-    return list.map(u => `<label class="f">${packName(u.w)}${amount(`data-u="${key(u)}"`, fix ? u.n : 0, fix ? `ثبت‌شده ${num(u.n)}` : `از ${num(Math.min(u.n, have(l, u)))}`, packName(u.w))}</label>`).join('')
-      + (loose ? `<label class="f">فله${amount('data-loose', fix ? l.loose / 1000 : 0, fix ? 'کیلو' : `از ${kilo(Math.min(l.loose, freeNow(d.wh, l.slug).loose))}`, 'وزن فله به کیلو')}</label>` : '')
-      + (fix ? `<label class="f">قیمت خرید${amount('data-price', Math.round(l.perKg), 'هر کیلو', 'قیمت خرید هر کیلو')}</label>` : '');
+    if (sale) return list.map(u => field(`${packName(u.w)}، سالم`, amount(`data-u="${key(u)}"`, 0, `از ${num(u.n)}`, `${packName(u.w)} سالم`)) + field(`${packName(u.w)}، ضایعات`, amount(`data-u="${key(u)}" data-bad`, 0, `از ${num(u.n)}`, `${packName(u.w)} ضایعات`))).join('')
+      + (loose ? field('فله، سالم', amount('data-loose', 0, `از ${kilo(l.loose)}`, 'فله سالم به کیلو')) + field('فله، ضایعات', amount('data-loose data-bad', 0, `از ${kilo(l.loose)}`, 'فله ضایعات به کیلو')) : '');
+    return list.map(u => field(packName(u.w), amount(`data-u="${key(u)}"`, fix ? u.n : 0, fix ? `ثبت‌شده ${num(u.n)}` : `از ${num(Math.min(u.n, have(l, u)))}`, packName(u.w)))).join('')
+      + (loose ? field('فله', amount('data-loose', fix ? l.loose / 1000 : 0, fix ? 'کیلو' : `از ${kilo(Math.min(l.loose, freeNow(d.wh, l.slug).loose))}`, 'وزن فله به کیلو')) : '')
+      + (fix ? field('قیمت خرید هر کیلو', amount('data-price', Math.round(l.perKg), 'تومان', 'قیمت خرید هر کیلو')) : '');
   };
-  main.innerHTML = `<form class="entry" novalidate><div class="head"><div><a class="back" href="#/${id}">${ic('chevron-right')}فاکتور ${sale ? 'فروش' : 'خرید'} ${fa(d.no)}</a><h1>${title}</h1><p>${esc(d.party)}، ${warehouses[d.wh]}</p></div></div>
-    <div class="cols"><section class="card goods"><ul class="moving">${was.map((l, i) => `<li data-i="${i}">${pic(l.slug)}<div class="what"><b>${esc(bySlug[l.slug]?.name)}</b><small data-plan></small></div><span></span>
-      <div class="picks${sale ? ' pairs' : ''}">${fields(l) || '<p class="hint">همه این ردیف قبلاً برگشته است.</p>'}</div>${fix && l.size ? `<button type="button" class="link" data-odd>${ic('scale')}وزن دیگری هم هست</button>` : ''}</li>`).join('')}</ul></section>
-    <aside class="card bill"><h2>${fix ? 'تغییر' : 'مرجوعی'}</h2><dl><div><dt>وزن</dt><dd data-g></dd></div>${sale ? '<div><dt>ضایعات</dt><dd data-b></dd></div>' : ''}<div><dt>${sumName}</dt><dd data-m></dd></div></dl>
-      <label class="f">علت<textarea data-note rows="2" placeholder="${hint}"></textarea></label><p class="hint">${sale ? 'کالای سالم به موجودی در دسترس برمی‌گردد. ضایعات به موجودی اضافه نمی‌شود.' : 'خود فاکتور تغییر نمی‌کند. این سند به آن وصل می‌شود.'}</p><p class="msg" role="alert" data-msg></p><button class="btn green wide" type="submit">${button}</button></aside></div></form>`;
-  const $ = s => main.querySelector(s), list = $('.moving');
+  main.innerHTML = formPage({ back: [id, `فاکتور ${sale ? 'فروش' : 'خرید'} ${fa(d.no)}`], title, sub: `${esc(d.party)}، ${warehouses[d.wh]}`, cards: goodsCard('', d.wh),
+    sum: [['وزن', 'data-g'], ...(sale ? [['ضایعات', 'data-b']] : []), [sumName, 'data-m']], extra: `${field('علت', `<input data-note autocomplete="off" placeholder="${hint}">`)}<p class="hint">${sale ? 'کالای سالم به موجودی در دسترس برمی‌گردد. ضایعات به موجودی اضافه نمی‌شود.' : 'خود فاکتور تغییر نمی‌کند. این سند به آن وصل می‌شود.'}</p>`, save: button });
+  const $ = s => main.querySelector(s), list = $('[data-lines]');
+  $('[data-find]').remove();
+  list.innerHTML = was.map((l, i) => goodRow(i, l.slug, { drop: false, fields: fields(l) || '<p class="hint">همه این ردیف قبلاً برگشته است.</p>', foot: fix && l.size ? `<button type="button" class="link" data-odd>${ic('scale')}وزن دیگری هم هست</button>` : '' })).join('');
   const signed = (g, f) => `<bdi>${g > 0 ? 'اضافه ' : g < 0 ? 'کم ' : ''}${f(Math.abs(g))}</bdi>`;
 
   // One result per line: { line } to record, { wrong } when it cannot be, or {} when untouched.

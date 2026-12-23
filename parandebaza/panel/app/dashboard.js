@@ -1,55 +1,57 @@
-import { docs, orders, draftsNow, byDate, stockNow, figuresOf, warehouses, whIds, products } from './data.js';
+import { docs, orders, draftsNow, byDate, stockNow, figuresOf, warehouses, myWhs, mine, can, products } from './data.js';
 import { cellSum, cellGrams, docGrams, onRoad } from './core.js';
 import { netTotal } from './buying-core.js';
 import { late } from './orders-core.js';
-import { ic, seg, DAY, dayStart, dayMonth, ago, time, bigWeight, bigMoney, figure, kilo, money, num, fa, sources, types, esc } from './ui.js';
+import { ic, seg, DAY, dayStart, dayMonth, ago, time, bigWeight, bigMoney, figure, kilo, num, fa, sources, types, esc, head, section, table, mainCell, openRow } from './ui.js';
+import { stateChip } from './lists.js';
 
 const ranges = { 1: 'امروز', 7: '۷ روز', 30: '۳۰ روز' };
 let range = 7;
 
 export function dashboard(main) {
   const today = dayStart(Date.now()), from = today - (range - 1) * DAY;
-  const live = docs(), bill = d => netTotal(live, d);
+  const whIds = myWhs(), live = docs().filter(mine), bill = d => netTotal(docs(), d);
   const of = (type, a, b = Infinity) => live.filter(d => d.type === type && d.at >= a && d.at < b);
   const sum = (list, f) => list.reduce((s, d) => s + f(d), 0);
-  const stock = stockNow(), three = products.map(p => figuresOf(p.slug).total), road = onRoad(docs());
+  const stock = stockNow(), three = products.map(p => figuresOf(p.slug, whIds).total), road = onRoad(live);
   const perWh = whIds.map(w => [w, products.reduce((s, p) => s + cellGrams(cellSum(stock, [w], p.slug)), 0)]);
   const total = sum(perWh, x => x[1]);
 
+  const sees = type => type === 'in' ? can('cost') : can('out') || can('cost'); // amounts, not weights
   const flow = type => {
-    const list = of(type, from);
-    return `<a class="card flow ${type}" href="#/${type}"><h2><i>${ic(types[type].icon)}</i>${types[type].verb}</h2>
+    const list = of(type, from), open = type === 'in' ? can('in') : can('out') || can('send');
+    return `<a class="card flow ${type}"${open ? ` href="#/${type}"` : ''}><h2><i>${ic(types[type].icon)}</i>${types[type].verb}</h2>
       <p class="big">${figure(bigWeight(sum(list, docGrams)))}</p>
-      <dl><div><dt>${type === 'in' ? 'خرید' : 'فروش'}</dt><dd>${figure(bigMoney(sum(list, bill)))}</dd></div><div><dt>فاکتور</dt><dd><b>${num(list.length)}</b></dd></div></dl></a>`;
+      <dl>${sees(type) ? `<div><dt>${type === 'in' ? 'خرید' : 'فروش'}</dt><dd>${figure(bigMoney(sum(list, bill)))}</dd></div>` : ''}<div><dt>فاکتور</dt><dd><b>${num(list.length)}</b></dd></div></dl></a>`;
   };
 
   // What the invoices of the chosen range add up to, after their returns and corrections. Sales are split by where they were made.
   const sold = of('out', from), parts = Object.keys(sources).map(k => [k, sum(sold.filter(d => d.source === k), bill)]);
-  const queue = orders().filter(o => o.status === 'queue'), wait = orders().filter(o => o.status === 'wait'), old = wait.filter(o => late(o, Date.now())).length, drafts = draftsNow();
+  const queue = orders().filter(o => mine(o) && o.status === 'queue'), wait = orders().filter(o => mine(o) && o.status === 'wait'), old = wait.filter(o => late(o, Date.now())).length, drafts = draftsNow().filter(mine);
   const todo = [
-    ['out', 'package-open', 'سفارش آماده ارسال', queue.length, queue.length ? bigWeight(sum(queue, docGrams)).join(' ') : ''],
-    ['out', 'phone', 'منتظر جواب مشتری', wait.length, old ? `${fa(old)} مورد بیش از ۲۴ ساعت` : ''],
-    ['moves', 'truck', 'بار در راه', road.length, road.length ? 'منتظر رسید' : ''],
-    ['in', 'pencil', 'پیش‌نویس ورود', drafts.length, drafts.length ? 'هنوز تأیید نشده' : ''],
-  ];
+    [can('out') || can('send'), 'out', 'package-open', 'سفارش آماده ارسال', queue.length, queue.length ? bigWeight(sum(queue, docGrams)).join(' ') : ''],
+    [can('out') || can('send'), 'out', 'phone', 'منتظر جواب مشتری', wait.length, old ? `${fa(old)} مورد بیش از ۲۴ ساعت` : '', old],
+    [can('stock'), 'moves', 'truck', 'بار در راه', road.length, road.length ? 'منتظر تأیید رسید' : ''],
+    [can('in'), 'in', 'pencil', 'پیش‌نویس ورود', drafts.length, drafts.length ? 'هنوز تأیید نشده' : ''],
+  ].filter(x => x[0]);
+  const latest = byDate(['in', 'out']).filter(d => mine(d) && (d.type === 'in' ? can('in') : can('out') || can('send'))).slice(0, 7);
 
-  main.innerHTML = `<div class="head"><h1>داشبورد</h1>${seg('range', ranges, range)}</div>
-    <ul class="todo">${todo.map(([to, icon, name, n, sub], i) => `<li><a class="card${i === 1 && old ? ' hot' : ''}" href="#/${to}">${ic(icon)}<b>${num(n)}</b><span>${name}<small>${sub}</small></span></a></li>`).join('')}</ul>
+  main.innerHTML = `${head({ title: 'داشبورد', acts: seg('range', ranges, range) })}
+    <ul class="todo" style="--n:${todo.length}">${todo.map(([, to, icon, name, n, sub, hot]) => `<li><a class="card${hot ? ' hot' : ''}" href="#/${to}">${ic(icon)}<b>${num(n)}</b><span>${name}<small>${sub}</small></span></a></li>`).join('')}</ul>
     <div class="dash">
       ${flow('in')}${flow('out')}
       <a class="card total" href="#/stock"><h2><i>${ic('warehouse')}</i>موجودی الان</h2><p class="big">${figure(bigWeight(total))}</p>
         <dl>${[['free', 'در دسترس'], ['out', 'ارسالی'], ['temp', 'موقت']].map(([k, t]) => `<div><dt>${t}</dt><dd>${figure(bigWeight(sum(three, x => x[k])))}</dd></div>`).join('')}</dl></a>
       <section class="card chart"><div class="cardhead"><h2>ورود و خروج، ${fa(Math.max(range, 14))} روز گذشته</h2>
         <ul class="legend"><li><i class="dot in"></i>ورود</li><li><i class="dot out"></i>خروج</li></ul><button type="button" class="link" data-table aria-pressed="false">جدول</button></div><div data-chart></div></section>
-      <section class="card cash"><h2>مبلغ فاکتورها، ${ranges[range]}</h2>
+      ${sees('out') ? `<section class="card cash"><h2>مبلغ فاکتورها، ${ranges[range]}</h2>
         <section><header><h3>فروش</h3><p>${figure(bigMoney(sum(sold, bill)))}</p></header>${sold.length ? `<div class="split" aria-hidden="true">${parts.filter(x => x[1]).map(([k, v]) => `<i class="${k}" style="flex:${v}"></i>`).join('')}</div>` : ''}
           <ul>${parts.map(([k, v]) => `<li><i class="dot ${k}"></i>${sources[k]}<span>${v ? figure(bigMoney(v)) : '۰'}</span></li>`).join('')}</ul></section>
-        <section><header><h3>خرید</h3><p>${figure(bigMoney(sum(of('in', from), bill)))}</p></header></section><p class="hint">پس از کم کردن مرجوعی و اصلاح</p></section>
-      <section class="card latest"><div class="cardhead"><h2>آخرین فاکتورها</h2><a class="link" href="#/out">همه فروش‌ها${ic('chevron-left')}</a></div>
-        <ul>${byDate(['in', 'out']).slice(0, 6).map(d => `<li><a href="#/${d.id}"><i class="tag ${d.type}">${ic(types[d.type].icon)}</i><div><b>${esc(d.party)}</b><small>${types[d.type].name} ${fa(d.no)}، ${ago(d.at)} ${time(d.at)}</small></div><span class="w">${kilo(docGrams(d))}</span><span class="m">${money(bill(d))}</span></a></li>`).join('')}</ul></section>
+        ${sees('in') ? `<section><header><h3>خرید</h3><p>${figure(bigMoney(sum(of('in', from), bill)))}</p></header></section>` : ''}<p class="hint">پس از کم کردن مرجوعی و اصلاح</p></section>` : ''}
+      ${latest.length ? section('آخرین فاکتورها', table([['طرف حساب'], ['تاریخ'], ['وضعیت', 'state'], ['وزن', 'n'], ['مبلغ (تومان)', 'sum']], latest.map(d => ({ go: d.id, cells: [mainCell(esc(d.party), `${types[d.type].name} ${fa(d.no)}`, d.id, `<i class="tx ${d.type}">${ic(types[d.type].icon)}</i>`), `${ago(d.at)}، ${time(d.at)}`, stateChip(d), kilo(docGrams(d)), sees(d.type) ? num(bill(d)) : ''] }))), '', 'latest') : ''}
       <section class="card houses"><div class="cardhead"><h2>وزن هر انبار</h2><a class="link" href="#/stock">انبار${ic('chevron-left')}</a></div>
         <ul>${perWh.map(([w, g]) => `<li><b>${warehouses[w]}</b><span>${figure(bigWeight(g))}</span><i style="--p:${total ? g / Math.max(...perWh.map(x => x[1])) : 0}"></i></li>`).join('')}</ul>
-        ${road.length ? `<a class="road" href="#/moves">${ic('truck')}${fa(road.length)} جابه‌جایی منتظر رسید${ic('chevron-left')}</a>` : ''}</section>
+        </section>
     </div>`;
 
   const n = Math.max(range, 14), rows = Array.from({ length: n }, (_, i) => {
@@ -57,13 +59,13 @@ export function dashboard(main) {
     return { at: a, in: sum(of('in', a, a + DAY), docGrams), out: sum(of('out', a, a + DAY), docGrams) };
   });
   const box = main.querySelector('[data-chart]');
-  let table = false;
-  const paint = () => table ? dayTable(box, rows) : columns(box, rows);
+  let asTable = false;
+  const paint = () => asTable ? dayTable(box, rows) : columns(box, rows);
   paint();
   let width = box.clientWidth;
   const watch = new ResizeObserver(() => { if (!box.isConnected) return watch.disconnect(); if (box.clientWidth !== width) { width = box.clientWidth; paint(); } });
   watch.observe(box);
-  main.onclick = e => { const b = e.target.closest('[data-table]'); if (b) { table = !table; b.setAttribute('aria-pressed', table); b.textContent = table ? 'نمودار' : 'جدول'; paint(); } };
+  main.onclick = e => { const b = e.target.closest('[data-table]'); if (b) { asTable = !asTable; b.setAttribute('aria-pressed', asTable); b.textContent = asTable ? 'نمودار' : 'جدول'; paint(); } else openRow(e); };
   main.onchange = e => { if (e.target.name === 'range') { range = Number(e.target.value); dashboard(main); main.querySelector('[name=range]:checked').focus(); } };
 }
 

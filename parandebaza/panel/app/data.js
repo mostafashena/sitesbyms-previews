@@ -5,9 +5,10 @@ import { allHeld, cartLive, pickAll, CART_MS } from './orders-core.js';
 import { figures, freeCell, hasDocs, usedSizes, withCodes } from './products-core.js';
 import { costs } from './buying-core.js';
 import { seed, warehouses } from './seed.js';
+import { allows, whsOf, sees } from './access-core.js';
 import { dropUnused } from './images.js';
 
-const KEY = 'pb.panel.v4', USER = 'pb.panel.user';
+const KEY = 'pb.panel.v5', USER = 'pb.panel.user';
 const memory = {};
 const box = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)) ?? memory[k] ?? null; } catch { return memory[k] ?? null; } },
@@ -17,13 +18,14 @@ const box = {
 export { warehouses };
 export const whIds = Object.keys(warehouses);
 // These two keep their identity, so every page sees a change at once.
-export const products = [], bySlug = {};
+export const products = [], bySlug = {}, kinds = {}, birds = {};
 
 let state, stock;
 function share() {
   products.splice(0, Infinity, ...state.products);
   for (const k in bySlug) delete bySlug[k];
   for (const p of products) bySlug[p.slug] = p;
+  for (const [to, from] of [[kinds, state.kinds], [birds, state.birds]]) { for (const k in to) delete to[k]; Object.assign(to, from); }
 }
 function load() {
   state = box.get(KEY);
@@ -47,22 +49,22 @@ export const byDate = types => state.docs.filter(d => types.includes(d.type)).ma
 
 /** Records a document. Null if the stock changed meanwhile and no longer allows it. `skip` is the order this document completes. */
 export function record(doc, skip = null) {
-  const no = doc.no ?? state.last[doc.type] + 1, full = { id: `${doc.type}-${no}`, no, ...doc };
+  const no = doc.no ?? state.last[doc.type] + 1, full = { id: `${doc.type}-${no}`, no, by: me()?.name, ...doc };
   const next = replay([...state.docs, full]), kept = held(skip);
   if (!next || !kept.every(h => freeCell(next, kept, h.wh, h.slug))) return null;
   state.docs.push(full); state.last[doc.type] = Math.max(no, state.last[doc.type]); stock = next; save();
   return full;
 }
-export function receive(id) { const d = docById(id); if (!d || d.received) return; d.received = Date.now(); stock = replay(state.docs); save(); }
+export function receive(id) { const d = docById(id); if (!d || d.received) return; d.received = Date.now(); d.receivedBy = me()?.name; stock = replay(state.docs); save(); }
 
 /* orders: sales that have not left yet */
 export const orders = () => state.orders;
 export const orderById = id => state.orders.find(o => o.id === id);
-export function addOrder(o) { const no = ++state.last.out, full = { id: `out-${no}`, no, type: 'out', ...o }; state.orders.push(full); save(); return full; }
+export function addOrder(o) { const no = ++state.last.out, full = { id: `out-${no}`, no, type: 'out', by: me()?.name, ...o }; state.orders.push(full); save(); return full; }
 export function changeOrder(id, change) { const i = state.orders.findIndex(o => o.id === id); state.orders[i] = { ...state.orders[i], ...change }; save(); }
 /** Sends an order: it leaves the list and becomes a stock document with the same number. */
 export function sendOrder(id, wh, lines) {
-  const { status, ...o } = orderById(id), doc = record({ ...o, wh, lines, ordered: o.at, at: Date.now() }, id);
+  const { status, ...o } = orderById(id), doc = record({ ...o, wh, lines, ordered: o.at, at: Date.now(), sentBy: me()?.name }, id);
   if (doc) { state.orders = state.orders.filter(x => x.id !== id); save(); }
   return doc;
 }
@@ -122,11 +124,29 @@ export function saveDraft(d) {
 }
 export function dropDraftDoc(id) { state.drafts = state.drafts.filter(d => d.id !== id); save(); }
 
-// A gate for the demo, not protection: anyone can read this file. The real sign-in belongs on the server.
-const demo = { user: 'amirhossein', pass: '123456', name: 'امیرحسین' };
-export function signIn(user, pass) {
-  if (user.trim().toLowerCase() !== demo.user || pass !== demo.pass) return false;
-  box.set(USER, { name: demo.name }); return true;
+/* categories and birds */
+/** Replaces a list of names ('kinds' or 'birds'). Rows without a key are new. */
+export function saveNames(which, rows) {
+  state[which] = Object.fromEntries(rows.map(([key, name], i) => [key ?? `${which[0]}${Date.now().toString(36)}${i}`, name]));
+  save(); share();
 }
-export const me = () => box.get(USER);
+export const nameUsed = (which, key) => state.products.some(p => which === 'kinds' ? p.kind === key : p.birds.includes(key));
+
+/* users */
+// A gate for the demo, not protection: anyone can read this file and the browser's storage. Sign-in and access belong on the server.
+export const users = () => state.users;
+export const me = () => { const id = box.get(USER)?.id; return state.users.find(u => u.id === id && u.on) ?? null; };
+export function signIn(user, pass) {
+  const u = state.users.find(x => x.on && x.user.toLowerCase() === user.trim().toLowerCase() && x.pass === pass);
+  if (u) box.set(USER, { id: u.id });
+  return !!u;
+}
 export const signOut = () => box.set(USER, null);
+export function saveUser(u) {
+  const full = { ...u, id: u.id ?? `u${Date.now().toString(36)}` }, i = state.users.findIndex(x => x.id === full.id);
+  if (i < 0) state.users.push(full); else state.users[i] = full;
+  save(); return full;
+}
+export const can = perm => allows(me(), perm);
+export const myWhs = () => whsOf(me(), whIds);
+export const mine = d => sees(me(), whIds, d);

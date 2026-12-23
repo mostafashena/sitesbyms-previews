@@ -57,12 +57,12 @@ test('sample products are sound and their transactions add up to the stock', () 
       for (const wh of whs) {
         const tx = transactions(docs, p.slug, wh);
         tx.forEach(t => kinds.add(kindOf(t.d)));
-        assert.equal(tx.at(-1).left, cellGrams(cellOf(stock, wh, p.slug)));
+        assert.equal(tx.at(-1)?.left ?? 0, cellGrams(cellOf(stock, wh, p.slug)));
         assert.ok(freeCell(stock, held, wh, p.slug));
       }
       const road = docs.filter(d => d.type === 'move' && !d.received).flatMap(d => d.lines).filter(l => l.slug === p.slug).reduce((s, l) => s + l.units.reduce((a, u) => a + u.w * u.n, 0), 0);
       const t = figures(stock, held, whs, p.slug).total;
-      assert.equal(transactions(docs, p.slug, null).at(-1).left, t.free + t.temp + t.out + road);
+      assert.equal(transactions(docs, p.slug, null).at(-1)?.left ?? 0, t.free + t.temp + t.out + road);
     }
     assert.deepEqual([...kinds].sort(), ['back', 'fix', 'in', 'move', 'out']);
   }

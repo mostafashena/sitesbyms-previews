@@ -51,7 +51,7 @@ test('margins', () => {
 });
 
 test('sample products sell above their cost and every purchase bill is sound', () => {
-  const { docs, products } = seed(Date.parse('2026-12-23T12:00:00Z')), c = costs(docs), stock = replay(docs);
+  const { docs, products: all } = seed(Date.parse('2026-12-23T12:00:00Z')), products = all.filter(p => !/^v\d/.test(p.slug)), c = costs(docs), stock = replay(docs);
   for (const p of products) {
     assert.ok(margin(p.wholesale, c[p.slug].perKg) > 0, p.slug);
     assert.ok(lastBuy(docs, p.slug));

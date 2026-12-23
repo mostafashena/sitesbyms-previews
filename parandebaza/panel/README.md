@@ -1,4 +1,4 @@
-# Parande Baza panel, second draft
+# Parande Baza panel, third draft
 
 Persian admin panel as a single static page. No build step and no runtime dependencies; it reads products, prices and pictures from the store in the parent folder.
 
@@ -6,13 +6,17 @@ Persian admin panel as a single static page. No build step and no runtime depend
 | --- | --- |
 | `app/core.js` | Stock and weight rules, free of DOM code |
 | `app/products-core.js`, `buying-core.js`, `orders-core.js` | Rules for products and the three stock figures, for cost price and purchase corrections, and for orders. Also free of DOM code |
-| `app/seed.js` | Invented sample data: 45 days of documents ending today, open orders and carts |
+| `app/access-core.js` | Rights, roles and which warehouses a user sees |
+| `app/seed.js` | Invented sample data: 45 days of documents ending today, open orders, carts, three users and about 200 extra varieties so that searching can be tried at a real size |
 | `app/data.js` | Saved state and the demo sign-in |
 | `app/images.js` | Uploaded photos, kept in this browser |
 | `app/main.js` | Sign-in page, frame, routes |
-| `app/dashboard.js`, `products.js`, `stock.js`, `invoices.js`, `moves.js`, `fixes.js`, `people.js` | Pages |
-| `app/product-form.js`, `entry-form.js`, `sale-form.js`, `prepare.js`, `amend.js`, `prices.js` | Forms |
-| `app/ui.js` | Formatting, Persian calendar, product chooser, dialogs |
+| `app/dashboard.js`, `products.js`, `stock.js`, `people.js`, `users.js` | Pages |
+| `app/lists.js`, `doc.js` | One list page and one document page for every kind of document |
+| `app/product-form.js`, `entry-form.js`, `sale-form.js`, `stock-forms.js`, `prepare.js`, `amend.js`, `prices.js` | Forms |
+| `app/goods.js` | The one goods chooser used in every form (F2 jumps to it) |
+| `app/names.js` | Adding and editing categories and birds |
+| `app/ui.js` | Formatting, Persian calendar, dialogs, and the shared pattern: `head`, `table`, `listPage`, `section`, `formPage`, `goodRow`. New pages should be built from these |
 
 Test with `node --test _test/*.mjs`.
 
@@ -27,10 +31,11 @@ Test with `node --test _test/*.mjs`.
 - A confirmed invoice is never edited. Returns and corrections are documents of their own with `ref` to it. Damaged goods returned by a customer never enter the stock.
 - Selling below cost gives a warning and is not blocked.
 - A transfer leaves the first warehouse at once and enters the second when its receipt is confirmed.
+- A user has a list of rights and warehouses. Purchase prices and profit show only with the `cost` right; without it an entry stays a draft until someone with the right adds the prices. Every document keeps who recorded it.
 - Repacking: taken = packs + waste + weight returned to loose.
 
 ## Before real use
 
-The sign-in is a gate for the demo and protects nothing: its name and password are in `data.js`, which anyone can read. Data stays in one browser. The store and the panel are not connected: the carts in the panel are samples with two test buttons. The real panel needs a server that owns sign-in, documents, numbering and the stock check.
+The sign-in is a gate for the demo and protects nothing: the sample names and passwords are in `seed.js`, which anyone can read, and rights only shape the pages. Data stays in one browser. The store and the panel are not connected: the carts in the panel are samples with two test buttons. The real panel needs a server that owns sign-in, documents, numbering and the stock check.
 
 Icons: Lucide, ISC (`../_src/icons/LICENSE`).

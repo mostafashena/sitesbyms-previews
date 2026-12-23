@@ -1,8 +1,9 @@
 // Invented sample data: warehouses, names, prices and 45 days of documents ending today.
 // Everything goes through the same rules as real entries, so all pages agree with each other.
-import { products as catalog, BAG } from '../../assets/catalog.js';
+import { products as catalog, BAG, kinds, birds } from '../../assets/catalog.js';
 import { withCodes, freeCell } from './products-core.js';
 import { allHeld, CART_MS, pickAll, paidShare } from './orders-core.js';
+import { roles } from './access-core.js';
 import { apply, pick, cellOf, unit, unitsIn, gramsOf, cost, LOOSE } from './core.js';
 
 export const warehouses = { main: 'انبار مرکزی', two: 'انبار شماره ۲', shop: 'انبار فروشگاه' };
@@ -15,6 +16,27 @@ const starter = () => catalog.map((p, i) => withCodes({
   gallery: ['sack', 'mac', 'bowl'].map(v => `${p.slug}-${v}`), wholesale: p.perKg.wholesale,
   packs: p.packs.map(k => ({ g: k.g, perKg: k.perKg ?? p.perKg.bag, code: '', photo: `${p.slug}-${k.g >= BAG ? 'sack' : 'pouch'}`, on: true, site: true })),
   loose: { perKg: Math.round(p.perKg.bag * 1.1), code: '', photo: `${p.slug}-mac` } }));
+
+/** More varieties and grades of the same goods, so the panel can be tried with over 200 products. They have opening stock and few sales. */
+function varieties(base) {
+  const mix = (...lists) => lists.reduce((all, list) => all.flatMap(a => list.map(b => [...a, b])), [[]]).map(x => x.filter(Boolean).join('، '));
+  const grade = ['درجه ۱', 'درجه ۲', 'ممتاز'], origin = ['ایرانی', 'اوکراینی', 'هندی', 'چینی'];
+  const kinds = { millet: mix(origin, grade, ['', 'بوجاری شده']), mix: mix(['اقتصادی', 'ویژه', 'پرورشی', 'زمستانی', 'تابستانی', 'دوره جوجه‌کشی', 'دوره پر ریزی'], grade), feed: mix(['پیش‌دان', 'میان‌دان', 'پس‌دان'], ['پلت', 'کرامبل', 'آردی'], ['', 'ویتامینه']) };
+  const corn = mix(['ریز', 'متوسط', 'درشت'], origin); let n = 200;
+  return base.flatMap(p => (p.slug === 'cracked-corn' ? corn : kinds[p.kind]).map((v, i) => {
+    const k = 1 + ((i * 7) % 11 - 5) / 50, at = x => Math.round(x * k / 10) * 10, code = String(++n);
+    return withCodes({ ...structuredClone(p), slug: `v${code}`, code, name: `${p.name} ${v}`, site: false, wholesale: at(p.wholesale), packs: p.packs.map(x => ({ ...x, code: '', site: false, perKg: at(x.perKg) })), loose: { ...p.loose, code: '', perKg: at(p.loose.perKg) } });
+  }));
+}
+
+const lists = () => ({ kinds: { ...kinds }, birds: Object.fromEntries(Object.entries(birds).map(([k, b]) => [k, b.name])) });
+/** Sample users. Their names say the job, so nobody is taken for a real person. */
+const sampleUsers = () => [
+  { id: 'u1', name: 'امیرحسین', user: 'amirhossein', pass: '123456', role: 'manager', can: [...roles.manager[1]], whs: Object.keys(warehouses), on: true, owner: true },
+  { id: 'u2', name: 'انباردار نمونه', user: 'anbar', pass: '123456', role: 'keeper', can: [...roles.keeper[1]], whs: ['main', 'two'], on: true },
+  { id: 'u3', name: 'فروشنده نمونه', user: 'forosh', pass: '123456', role: 'seller', can: [...roles.seller[1]], whs: Object.keys(warehouses), on: true },
+];
+const BY = { in: 'امیرحسین', out: 'فروشنده نمونه', open: 'امیرحسین' };
 
 const bagPrice = p => p.packs.find(k => k.g === BAG).perKg;
 const buyPrice = p => Math.round(bagPrice(p) * .84 / 100) * 100;
@@ -112,5 +134,10 @@ export function seed(now = Date.now()) {
   order('queue', 'site', .4, 3, [{ slug: yellow, size: 200, n: 20 }, { slug: chick, size: BAG, n: 2 }], { address: 'نشانی نمونه' });
   carts.push({ id: 'cart-1', wh: 'main', until: now + CART_MS * .75, lines: fill([{ slug: white, size: 1_000, n: 5 }, { slug: canary, size: 200, n: 8 }]) });
   carts.push({ id: 'cart-2', wh: 'main', until: now + CART_MS * .4, lines: fill([{ slug: red, size: BAG, n: 2 }]) });
-  return { docs, last, products, orders, carts, suppliers: sellers.map(x => ({ ...x })), customers: buyers.map(x => ({ ...x })), drafts: [] };
+  // The other varieties: opening stock in one or two warehouses, some of them sold out.
+  const more = varieties(products);
+  docs.unshift(...Object.keys(warehouses).map((wh, w) => ({ id: `open-${++last.open}`, no: last.open, type: 'open', wh, at: docs[0].at, lines: more.filter((_, i) => i % 9 && (i + w) % 3).map((p, i) => ({ slug: p.slug, cost: buyPrice(p) + 700, loose: (i % 5) * 9000, units: [unit(BAG, BAG, 2 + (i * 5) % 14), ...smallPacks(p).map((k, j) => unit(k.g, k.g, 10 + (i * 3 + j * 11) % 50))] })) })));
+  products.push(...more);
+  for (const d of [...docs, ...orders]) d.by = d.source === 'site' ? 'سایت' : BY[d.type] ?? 'انباردار نمونه';
+  return { ...lists(), users: sampleUsers(), docs, last, products, orders, carts, suppliers: sellers.map(x => ({ ...x })), customers: buyers.map(x => ({ ...x })), drafts: [] };
 }

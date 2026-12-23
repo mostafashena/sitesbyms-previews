@@ -6,6 +6,8 @@
 //  - `loose` is always there, because opening a bag makes loose stock. It is sold in person and by phone, never on the site.
 //  - A product starts with no stock. Stock only comes from documents.
 import { gramsOf, cellOf, unit, LOOSE } from './core.js';
+import { plain } from '../../assets/search.js';
+import { latin, packName } from '../../assets/format.js';
 
 export const MAX_PACK = 1_000_000; // one tonne; anything heavier is a typing slip
 
@@ -105,4 +107,42 @@ export function transactions(docs, slug, wh) {
     }
   }
   return out;
+}
+
+const fold = s => plain(latin(s));
+const index = new WeakMap(); // product -> searchable text; a saved product is a new object, so this never goes stale
+function indexed(p) {
+  if (!index.has(p)) index.set(p, { name: fold(p.name), codes: [[null, p.code], ...p.packs.map(k => [k.g, k.code]), [LOOSE, p.loose.code]].map(([g, c]) => [g, fold(c)]),
+    sizes: [...p.packs.filter(k => k.on).map(k => [k.g, fold(packName(k.g)).split(' ')]), [LOOSE, ['فله', 'وزنی']]] });
+  return index.get(p);
+}
+/**
+ * Products that contain every typed word in their name, code, pack size, category or birds, best match first: [{ p, size }].
+ * `size` is the pack that was typed ("ارزن سفید 500", "101-2"), or null.
+ */
+export function searchProducts(list, text, kinds, birds) {
+  const words = fold(text).split(' ').filter(Boolean);
+  if (!words.length) return list.map(p => ({ p, size: null }));
+  const found = [];
+  list.forEach((p, i) => {
+    const { name, codes, sizes } = indexed(p); let score = 0, size = null, rest = null;
+    for (const w of words) {
+      const code = codes.find(c => c[1] === w) ?? codes.find(c => c[1].startsWith(w)), number = /^\d/.test(w);
+      const pack = sizes.find(([, t]) => t.some(x => number ? x === w : w.length > 1 && x.startsWith(w)));
+      let hit = code ? code[1] === w ? 9 : 5 : name.startsWith(w) ? 4 : name.includes(` ${w}`) ? 3 : name.includes(w) ? 2 : pack ? 2 : 0;
+      if (!hit) { rest ??= fold([kinds[p.kind], ...p.birds.map(b => birds[b])].join(' ')); hit = rest.includes(w) ? 1 : 0; }
+      if (!hit) return;
+      if (code?.[1] === w && code[0] !== null) size = code[0]; else if (pack && number && !(code?.[1] === w)) size = pack[0]; else if (pack && pack[0] === LOOSE) size = LOOSE;
+      score += hit;
+    }
+    found.push([score, i, p, size]);
+  });
+  return found.sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(f => ({ p: f[2], size: f[3] }));
+}
+
+/** Products by how many invoices they are in since `from`, most first. With `customer`, that customer's own, latest first. */
+export function popular(docs, { from = 0, customer = null } = {}) {
+  const seen = new Map();
+  for (const d of docs) if (d.type === 'out' && d.at >= from && (!customer || d.customer === customer)) for (const l of d.lines) { const n = seen.get(l.slug) ?? 0; seen.delete(l.slug); seen.set(l.slug, n + 1); }
+  return customer ? [...seen.keys()].reverse() : [...seen].sort((a, b) => b[1] - a[1]).map(x => x[0]);
 }
