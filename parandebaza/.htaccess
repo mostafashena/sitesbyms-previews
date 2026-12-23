@@ -1,0 +1,2 @@
+# Sources and tests are kept in the repository but are not served.
+RedirectMatch 404 /parandebaza/_src(/|$)
