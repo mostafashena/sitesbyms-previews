@@ -1,6 +1,6 @@
 // Sign-in, frame and routes.
 import { ic, root, toast, ask, esc, fullDate, empty } from './ui.js';
-import { me, signIn, signOut, reset, can } from './data.js';
+import { me, signIn, signOut, reset, can, products } from './data.js';
 import { perms, roleText } from './access-core.js';
 import { dashboard } from './dashboard.js';
 import { docList } from './lists.js';
@@ -19,7 +19,7 @@ import { priceList, dropPriceList } from './price-list.js';
 import { slip } from './slip.js';
 import { productForm, dropDraft } from './product-form.js';
 import { userList, userForm } from './users.js';
-import { ready } from './images.js';
+import { ready, src, isPack } from './images.js';
 
 const app = document.getElementById('app');
 // [address, icon, name, needed permission]
@@ -51,6 +51,8 @@ const routes = [
 ];
 const sections = { in: 'in', out: 'out', move: 'moves', fix: 'fixes', pack: 'packs', back: '' };
 
+/** Three bags of the shop's own products for the sign-in page. */
+const sacks = () => products.filter(p => p.active && !p.brand).map(p => p.gallery[0]).filter(isPack).slice(0, 3);
 function login() {
   document.title = 'ورود به پنل | پرنده بازا';
   app.className = 'login';
@@ -63,7 +65,7 @@ function login() {
       <button class="btn green" type="submit">ورود</button>
       <small>نسخه نمایشی، با داده‌های نمونه</small>
     </form></section>
-    <aside aria-hidden="true"><i></i><img src="${root}assets/img/p/yellow-millet-sack.webp" alt=""><img src="${root}assets/img/p/layer-feed-sack.webp" alt=""><img src="${root}assets/img/p/red-millet-sack.webp" alt=""></aside>`;
+    <aside aria-hidden="true"><i></i>${sacks().map(r => `<img src="${src(r)}" alt="">`).join('')}</aside>`;
   const form = app.querySelector('form'), pass = form.pass, eye = form.querySelector('.icon'), msg = form.querySelector('.msg');
   if (matchMedia('(min-width:900px)').matches) form.user.focus();
   eye.onclick = () => { const on = pass.type === 'password'; pass.type = on ? 'text' : 'password'; eye.innerHTML = ic(on ? 'eye-off' : 'eye'); eye.setAttribute('aria-pressed', on); pass.focus(); };

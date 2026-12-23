@@ -148,6 +148,9 @@ export const ask = (title, text, yes) => new Promise(done => {
 export const head = ({ back, title, sub = '', acts = '' }) => `<div class="head noprint"><div>${back ? `<a class="back" href="#/${back[0]}">${ic('chevron-right')}${back[1]}</a>` : ''}<h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 export const section = (title, body, act = '', cls = '') => `<section class="card ${cls}"><div class="cardhead"><h2>${title}</h2>${act}</div>${body}</section>`;
 
+/** Categories as one row of buttons. `options` are [value, label]; the row scrolls sideways when they do not fit. */
+export const chips = (name, label, options, value) => `<div class="chips" role="radiogroup" aria-label="${label}">${options.map(([v, t]) => `<label><input type="radio" name="${name}" value="${esc(v)}"${v === (value ?? '') ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
+
 /** First cell of every table: a picture if there is one, a name and a small line. */
 export const mainCell = (title, sub = '', href = '', img = '') => { const t = `${img}<span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>`; return href ? `<a class="maincell" href="#/${href}">${t}</a>` : `<span class="maincell">${t}</span>`; };
 /**
@@ -163,12 +166,12 @@ export const steps = (list, at) => `<ol class="steps noprint">${list.map(([t, s]
 
 /**
  * A list page: head, tabs, search, filters, one table and pages. `c.view` keeps what was chosen.
- * c.items(view) gives the filtered rows, c.row(item) one table row, c.selects are [name, label, options].
+ * c.items(view) gives the filtered rows, c.row(item) one table row, c.selects and c.chips are [name, label, options].
  */
 export function listPage(main, c) {
   const v = c.view, PER = 20; v.page ??= 0; v.q ??= '';
   main.innerHTML = `${head({ title: c.title, sub: c.sub, acts: c.acts })}${c.top ?? ''}
-    <div class="filters">${c.tabs ? seg('tab', c.tabs, v.tab ?? '') : ''}<label class="searchbox">${ic('search')}<input type="search" data-q placeholder="${c.hint}" aria-label="جست‌وجو" value="${esc(v.q)}"></label>${(c.selects ?? []).map(([n, label, options]) => select(`data-select="${n}" aria-label="${label}"`, options, v[n] ?? '')).join('')}</div>
+    ${c.chips ? chips('chip', c.chips[1], c.chips[2], v[c.chips[0]]) : ''}<div class="filters">${c.tabs ? seg('tab', c.tabs, v.tab ?? '') : ''}<label class="searchbox">${ic('search')}<input type="search" data-q placeholder="${c.hint}" aria-label="جست‌وجو" value="${esc(v.q)}"></label>${(c.selects ?? []).map(([n, label, options]) => select(`data-select="${n}" aria-label="${label}"`, options, v[n] ?? '')).join('')}</div>
     <div class="card list"><p class="count" data-count></p><div data-list></div></div>`;
   const draw = () => {
     const all = c.items(v), pages = Math.ceil(all.length / PER); v.page = Math.max(0, Math.min(v.page, pages - 1));
@@ -177,7 +180,7 @@ export function listPage(main, c) {
   };
   draw();
   main.oninput = e => { if (e.target.matches('[data-q]')) { v.q = e.target.value; v.page = 0; draw(); } };
-  main.onchange = e => { if (e.target.name === 'tab') v.tab = e.target.value; else if (e.target.dataset.select) v[e.target.dataset.select] = e.target.value; else return; v.page = 0; draw(); };
+  main.onchange = e => { if (e.target.name === 'tab') v.tab = e.target.value; else if (e.target.name === 'chip') v[c.chips[0]] = e.target.value; else if (e.target.dataset.select) v[e.target.dataset.select] = e.target.value; else return; v.page = 0; draw(); };
   main.onclick = e => {
     const p = e.target.closest('[data-page]');
     if (p) { v.page = Number(p.dataset.page); draw(); scrollTo(0, 0); } else if (c.click?.(e, draw)) return; else openRow(e);

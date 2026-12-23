@@ -1,10 +1,10 @@
-import { docs, orders, draftsNow, byDate, stockNow, figuresOf, warehouses, myWhs, mine, can, products, shortNow } from './data.js';
+import { docs, orders, draftsNow, byDate, stockNow, figuresOf, warehouses, myWhs, mine, can, products, kinds, shortNow } from './data.js';
 import { cellSum, cellGrams, docGrams, onRoad } from './core.js';
 import { netTotal, lastBuy } from './buying-core.js';
 import { late } from './orders-core.js';
-import { ic, seg, DAY, dayStart, dayMonth, ago, time, bigWeight, bigMoney, figure, kilo, num, fa, sources, types, esc, head, section, table, mainCell, openRow } from './ui.js';
+import { ic, seg, DAY, dayStart, dayMonth, ago, time, bigWeight, bigMoney, figure, kilo, num, fa, sources, types, esc, head, section, table, mainCell, openRow, frame } from './ui.js';
 import { stateChip } from './lists.js';
-import { productCell } from './products.js';
+import { productCell, showKind } from './products.js';
 import { startEntry } from './entry-form.js';
 
 const ranges = { 1: 'امروز', 7: '۷ روز', 30: '۳۰ روز' };
@@ -18,6 +18,8 @@ export function dashboard(main) {
   const stock = stockNow(), three = products.map(p => figuresOf(p.slug, whIds).total), road = onRoad(live);
   const perWh = whIds.map(w => [w, products.reduce((s, p) => s + cellGrams(cellSum(stock, [w], p.slug)), 0)]);
   const total = sum(perWh, x => x[1]);
+  // Every category with something in it: how many products and how much can be sold.
+  const lows = new Set(shortNow().map(x => x.p.slug)), groups = Object.entries(kinds).map(([key, name]) => { const list = products.filter(p => p.kind === key && p.active); return { key, name, list, free: sum(list, p => three[products.indexOf(p)].free), low: list.filter(p => lows.has(p.slug)).length }; }).filter(g => g.list.length);
 
   const sees = type => type === 'in' ? can('cost') : can('out') || can('cost'); // amounts, not weights
   const flow = type => {
@@ -42,6 +44,7 @@ export function dashboard(main) {
 
   main.innerHTML = `${head({ title: 'داشبورد', acts: seg('range', ranges, range) })}
     <ul class="todo" style="--n:${todo.length}">${todo.map(([, to, icon, name, n, sub, hot]) => `<li><a class="card${hot ? ' hot' : ''}" href="#/${to}">${ic(icon)}<b>${num(n)}</b><span>${name}<small>${sub}</small></span></a></li>`).join('')}</ul>
+    <section class="groups" aria-label="دسته‌های محصول">${groups.map(g => `<button type="button" class="card" data-kind="${g.key}">${frame(g.list[0].gallery[0], g.list[0].tone)}<span><b>${esc(g.name)}</b><small>${num(g.list.length)} محصول</small></span><span class="amt"><b>${bigWeight(g.free).join(' ')}</b><small class="${g.low ? 'bad' : ''}">${g.low ? `${num(g.low)} کمبود` : 'در دسترس'}</small></span></button>`).join('')}</section>
     <div class="dash">
       ${flow('in')}${flow('out')}
       <a class="card total" href="#/stock"><h2><i>${ic('warehouse')}</i>موجودی الان</h2><p class="big">${figure(bigWeight(total))}</p>
@@ -70,7 +73,7 @@ export function dashboard(main) {
   let width = box.clientWidth;
   const watch = new ResizeObserver(() => { if (!box.isConnected) return watch.disconnect(); if (box.clientWidth !== width) { width = box.clientWidth; paint(); } });
   watch.observe(box);
-  main.onclick = e => { const r = e.target.closest('[data-restock]'); if (r) { startEntry([r.dataset.restock]); location.hash = '#/in/new'; return; } const b = e.target.closest('[data-table]'); if (b) { asTable = !asTable; b.setAttribute('aria-pressed', asTable); b.textContent = asTable ? 'نمودار' : 'جدول'; paint(); } else openRow(e); };
+  main.onclick = e => { const g = e.target.closest('[data-kind]'); if (g) { showKind(g.dataset.kind); location.hash = '#/products'; return; } const r = e.target.closest('[data-restock]'); if (r) { startEntry([r.dataset.restock]); location.hash = '#/in/new'; return; } const b = e.target.closest('[data-table]'); if (b) { asTable = !asTable; b.setAttribute('aria-pressed', asTable); b.textContent = asTable ? 'نمودار' : 'جدول'; paint(); } else openRow(e); };
   main.onchange = e => { if (e.target.name === 'range') { range = Number(e.target.value); dashboard(main); main.querySelector('[name=range]:checked').focus(); } };
 }
 

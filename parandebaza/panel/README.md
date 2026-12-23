@@ -7,7 +7,6 @@ Persian admin panel as a single static page. No build step and no runtime depend
 | `app/core.js` | Stock and weight rules, free of DOM code |
 | `app/products-core.js`, `buying-core.js`, `orders-core.js` | Rules for products and the three stock figures, for cost price and purchase corrections, and for orders. Also free of DOM code |
 | `app/import-core.js`, `xlsx.js` | Products from an Excel or CSV sheet: what each row would do, and a small reader and writer of .xlsx files. Free of DOM code |
-| `app/upgrade.js` | Turns a state saved in the browser by the previous version into the present one |
 | `app/access-core.js` | Rights, roles and which warehouses a user sees |
 | `app/seed.js` | Invented sample data: 45 days of documents ending today, open orders, carts, three users and about 200 extra varieties so that searching can be tried at a real size |
 | `app/data.js` | Saved state and the demo sign-in |

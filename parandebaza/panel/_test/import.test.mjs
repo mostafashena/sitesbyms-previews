@@ -25,7 +25,7 @@ test('headings are understood in any wording', () => {
 test('the sheet of present products changes nothing', async () => {
   const back = readSheet(await readXlsx(await writeXlsx(sheetOf(products, s.kinds, s.birds), 'x').arrayBuffer()), base);
   assert.deepEqual(back.rows.filter(r => r.status !== 'same').map(r => [r.p.name, r.notes]), []);
-  assert.equal(back.rows.length, 20);
+  assert.equal(back.rows.length, products.length);
 });
 
 test('new, changed and wrong rows are told apart, and the wrong ones add no category', () => {

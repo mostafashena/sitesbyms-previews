@@ -7,9 +7,8 @@ import { costs } from './buying-core.js';
 import { seed, warehouses } from './seed.js';
 import { allows, whsOf, sees } from './access-core.js';
 import { dropUnused } from './images.js';
-import { upgrade } from './upgrade.js';
 
-const KEY = 'pb.panel.v6', OLD = 'pb.panel.v5', USER = 'pb.panel.user';
+const KEY = 'pb.panel.v7', OLD = ['pb.panel.v6', 'pb.panel.v5'], USER = 'pb.panel.user';
 const memory = {};
 const box = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)) ?? memory[k] ?? null; } catch { return memory[k] ?? null; } },
@@ -30,11 +29,14 @@ function share() {
 }
 function load() {
   state = box.get(KEY);
-  if (!state) { const old = box.get(OLD); if (old?.docs) try { state = upgrade(old); if (replay(state.docs)) { save(); localStorage.removeItem(OLD); } } catch { state = null; } }
   stock = state?.docs && state.products && replay(state.docs);
-  if (!stock) { state = seed(); stock = replay(state.docs); save(); }
-  // A state saved before products had a minimum stock gets the sample ones.
-  if (!state.mins) { const min = Object.fromEntries(seed().products.map(p => [p.slug, p.min])); for (const p of state.products) p.min ??= min[p.slug]; state.mins = true; save(); }
+  if (!stock) {
+    state = seed(); stock = replay(state.docs);
+    // The first versions had invented products, which are gone. Of their data only the users made in the panel are kept.
+    for (const key of OLD) for (const u of box.get(key)?.users ?? []) if (!state.users.some(x => x.id === u.id || x.user === u.user)) state.users.push(u);
+    save();
+    try { OLD.forEach(k => localStorage.removeItem(k)); } catch { /* private mode */ }
+  }
   share();
 }
 const save = () => box.set(KEY, state);

@@ -8,7 +8,7 @@ const PER = 25, states = { new: ['تازه', 'cash'], change: ['تغییر می�
 let f = null; // { name, plan, tab, page }: the file being looked at
 export const dropImport = () => { f = null; };
 const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); };
-const sample = () => writeXlsx([...sheetOf([], kinds, birds, [200, 500, 1000, 5000, 50_000]), ['', 'ارزن سفید نمونه', Object.values(kinds)[0], Object.values(birds).slice(0, 2).join('، '), 6000, 13_000, 24_000, '', 20_000, 22_000, 19_000, 500, 'این ردیف نمونه است. پاکش کنید و محصول خودتان را بنویسید.']], 'محصولات');
+const sample = () => writeXlsx([...sheetOf([], kinds, birds, [200, 500, 1000, 5000, 50_000]), ['', 'ارزن سفید نمونه', '', Object.values(kinds)[0], Object.values(birds).slice(0, 2).join('، '), 6000, 13_000, 24_000, '', 20_000, 22_000, 19_000, 500, 'این ردیف نمونه است. پاکش کنید و محصول خودتان را بنویسید.']], 'محصولات');
 
 export function importPage(main) {
   const p = f?.plan, count = s => p.rows.filter(r => r.status === s).length, good = p?.rows.filter(r => r.status === 'new' || r.status === 'change') ?? [];

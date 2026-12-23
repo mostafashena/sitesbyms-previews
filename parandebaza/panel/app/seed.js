@@ -1,33 +1,31 @@
 // Invented sample data: warehouses, names, prices and 45 days of documents ending today.
 // Everything goes through the same rules as real entries, so all pages agree with each other.
-import { products as catalog, BAG, kinds, birds } from '../../assets/catalog.js';
+import { products as catalog, kinds, birds } from '../../assets/catalog.js';
 import { withCodes, freeCell } from './products-core.js';
 import { allHeld, CART_MS, pickAll, paidShare, siteLine } from './orders-core.js';
 import { roles } from './access-core.js';
-import { apply, pick, cellOf, unit, weightOf, gramsOf, cost, LOOSE } from './core.js';
+import { apply, pick, cellOf, unit, weightOf, gramsOf, isBag, cost, LOOSE } from './core.js';
 
 export const warehouses = { main: 'انبار مرکزی', two: 'انبار شماره ۲', shop: 'انبار فروشگاه' };
-const buyers = ['مرغداری مهر', 'پرنده‌فروشی سپهر', 'مرغداری آفتاب', 'فروشگاه دان بهار', 'مرغداری سبزدشت', 'پرنده‌سرای نغمه', 'عمده‌فروشی گندمک', 'مرغداری نیلوفر', 'خریدار حضوری'].map((name, i) => ({ id: `c${i + 1}`, name, phone: '', address: '' }));
-const sellers = ['بازرگانی دشت زر', 'کشاورزی خوشه', 'کارخانه خوراک پارس‌دان', 'تعاونی ارزن‌کاران'].map((name, i) => ({ id: `s${i + 1}`, name, phone: '', address: ['مشهد', 'گرگان', 'تهران', 'اصفهان'][i] }));
+const person = (side, name, i, address = '') => ({ id: `${side}${i + 1}`, name, phone: '', address });
+// The ninth customer is the buyer in the shop who is on no list (WALK_IN in people.js).
+const buyers = ['مرغداری مهر', 'پرنده‌فروشی سپهر', 'کبوترداری آفتاب', 'فروشگاه دان بهار', 'مرغداری سبزدشت', 'پرنده‌سرای نغمه', 'عمده‌فروشی گندمک', 'فروشگاه حیوانات نیلوفر', 'خریدار حضوری'].map((n, i) => person('c', n, i));
+/** Invented suppliers for the goods without a brand; every brand gets a supplier of its own. */
+const growers = [['بازرگانی دشت زر', 'مشهد'], ['کشاورزی خوشه', 'کرمانشاه'], ['بازرگانی دانه‌های البرز', 'کرج'], ['تعاونی کشتکاران', 'گرگان']];
+const brands = [...new Set(catalog.map(p => p.brand).filter(Boolean))];
+const sellers = [...growers.map(([n, city], i) => person('s', n, i, city)), ...brands.map((b, i) => person('s', `پخش ${b}`, growers.length + i))];
+const supplierOf = p => sellers[p.brand ? growers.length + brands.indexOf(p.brand) : Object.keys(kinds).indexOf(p.kind) % growers.length];
 
 /** The store's catalogue in the panel's shape. The store has no loose price, so the sample takes 10% over the bag price. Every size, loose stock and wholesale has its own price per kilo. */
-const starter = () => catalog.map((p, i) => withCodes({
-  slug: p.slug, code: String(101 + i), name: p.name, kind: p.kind, birds: [...p.birds], text: p.text, use: p.use, contents: p.contents, tone: p.tone, active: true, site: true,
-  gallery: ['sack', 'mac', 'bowl'].map(v => `${p.slug}-${v}`), wholesale: p.perKg.wholesale,
-  packs: p.packs.map(k => ({ g: k.g, perKg: k.perKg ?? p.perKg.bag, code: '', photo: `${p.slug}-${k.g >= BAG ? 'sack' : 'pouch'}`, on: true, site: true })),
-  loose: { perKg: Math.round(p.perKg.bag * 1.1), code: '', photo: `${p.slug}-mac` } }));
-
-/** More varieties and grades of the same goods, so the panel can be tried with over 200 products. They have opening stock and few sales. */
-function varieties(base) {
-  const mix = (...lists) => lists.reduce((all, list) => all.flatMap(a => list.map(b => [...a, b])), [[]]).map(x => x.filter(Boolean).join('، '));
-  const grade = ['درجه ۱', 'درجه ۲', 'ممتاز'], origin = ['ایرانی', 'اوکراینی', 'هندی', 'چینی'];
-  const kinds = { millet: mix(origin, grade, ['', 'بوجاری شده']), mix: mix(['اقتصادی', 'ویژه', 'پرورشی', 'زمستانی', 'تابستانی', 'دوره جوجه‌کشی', 'دوره پر ریزی'], grade), feed: mix(['پیش‌دان', 'میان‌دان', 'پس‌دان'], ['پلت', 'کرامبل', 'آردی'], ['', 'ویتامینه']) };
-  const corn = mix(['ریز', 'متوسط', 'درشت'], origin); let n = 200;
-  return base.flatMap(p => (p.slug === 'cracked-corn' ? corn : kinds[p.kind]).map((v, i) => {
-    const k = 1 + ((i * 7) % 11 - 5) / 50, at = x => Math.round(x * k / 10) * 10, code = String(++n);
-    return withCodes({ ...structuredClone(p), slug: `v${code}`, code, name: `${p.name} ${v}`, site: false, wholesale: at(p.wholesale), packs: p.packs.map(x => ({ ...x, code: '', site: false, perKg: at(x.perKg) })), loose: { ...p.loose, code: '', perKg: at(p.loose.perKg) } });
-  }));
-}
+const starter = () => catalog.map((p, i) => {
+  const photos = p.gallery ?? ['sack', 'mac', 'bowl'].map(v => `${p.slug}-${v}`), byBag = p.perKg?.bag ?? 0;
+  return withCodes({
+    slug: p.slug, code: String(101 + i), name: p.name, brand: p.brand ?? '', kind: p.kind, birds: [...p.birds], text: p.text ?? '', use: p.use ?? '', contents: p.contents ?? '', tone: p.tone ?? 'green', active: true, site: true,
+    gallery: [...photos], wholesale: p.perKg?.wholesale ?? 0,
+    packs: p.packs.map(k => ({ g: k.g, perKg: k.perKg ?? byBag, code: '', photo: k.photo ?? (p.gallery ? photos[0] : `${p.slug}-${isBag(k.g) ? 'sack' : 'pouch'}`), on: true, site: true })),
+    loose: { perKg: p.loose === false ? 0 : Math.round(byBag * 1.1 / 10) * 10, code: '', photo: p.gallery ? photos[1] ?? photos[0] : `${p.slug}-mac`, on: p.loose !== false },
+  });
+});
 
 const lists = () => ({ kinds: { ...kinds }, birds: Object.fromEntries(Object.entries(birds).map(([k, b]) => [k, b.name])) });
 /** Sample users. Their names say the job, so nobody is taken for a real person. */
@@ -38,8 +36,10 @@ const sampleUsers = () => [
 ];
 const BY = { in: 'امیرحسین', out: 'فروشنده نمونه', open: 'امیرحسین' };
 
-const bagPrice = p => p.packs.find(k => k.g === BAG).perKg;
-const buyPrice = p => Math.round(bagPrice(p) * .84 / 100) * 100;
+/** The full bag of a product: its largest pack from 20 kg up, or null for goods that only come in packs. */
+const bagOf = p => p.packs.filter(k => isBag(k.g)).sort((a, b) => b.g - a.g)[0] ?? null;
+const packsOf = p => p.packs.filter(k => !isBag(k.g));
+const buyPrice = p => Math.round((bagOf(p)?.perKg ?? Math.min(...p.packs.map(k => k.perKg))) * .84 / 100) * 100;
 export const WHOLESALE = 500_000;
 /** Suggested price per kilo of a sale line, using the store's price steps. 0 when no price was set yet. */
 export function sellPrice(p, size, g) {
@@ -62,14 +62,17 @@ export function seed(now = Date.now()) {
   const put = doc => { if (doc.at > now || !apply(stock, doc)) return false; docs.push({ id: `${doc.type}-${++last[doc.type]}`, no: last[doc.type], ...doc }); return true; };
 
   const from = s => ({ supplier: s.id, party: s.name }), to = c => ({ customer: c.id, party: c.name }), walkIn = buyers.at(-1);
-  /** A load of bags on the scale: each one is a little more or less than 50 kg. */
-  const load = n => unit(BAG, n, n * BAG + Math.round(n * int(-6, 4) / 10) * 1000);
+  const bagged = products.filter(bagOf), filled = bagged.filter(p => packsOf(p).length);
+  /** A load of bags on the scale: each one is a little more or less than what is written on it. */
+  const load = (p, n) => { const { g } = bagOf(p); return unit(g, n, n * g + Math.round(n * int(-6, 4) / 10) * 1000); };
   /** `n` bags out of a warehouse at its average weight, or none if they are not there. */
-  const bagsFrom = (wh, slug, n) => { const u = cellOf(stock, wh, slug).units.find(x => x.size === BAG); return u && u.n > n ? unit(BAG, n, weightOf(u, n)) : null; };
-  const smallPacks = p => p.packs.filter(k => k.g < BAG);
-  for (const [wh, k] of [['main', 1], ['two', .45], ['shop', .1]]) {
-    put({ type: 'open', wh, at: midnight - 46 * DAY, lines: products.map(p => ({ slug: p.slug, cost: buyPrice(p) + 700, loose: int(30, 90) * 1000,
-      units: [load(Math.round(int(150, 330) * k)), ...smallPacks(p).map(x => unit(x.g, Math.round((wh === 'shop' ? 1 : .5) * int(80, 160))))] })) });
+  const bagsFrom = (wh, p, n) => { const { g } = bagOf(p), u = cellOf(stock, wh, p.slug).units.find(x => x.size === g); return u && u.n > n ? unit(g, n, weightOf(u, n)) : null; };
+  const bought = new Set();
+  const onHand = p => Object.keys(warehouses).reduce((sum, wh) => { const c = cellOf(stock, wh, p.slug); return sum + gramsOf(c.units, c.loose); }, 0);
+
+  for (const [wh, k] of [['main', 1], ['two', .4], ['shop', .1]]) {
+    put({ type: 'open', wh, at: midnight - 46 * DAY, lines: products.map(p => ({ slug: p.slug, cost: buyPrice(p) + 700, loose: p.loose.on ? int(15, 60) * 1000 : 0,
+      units: [...(bagOf(p) ? [load(p, Math.round(int(40, 110) * k) + 1)] : []), ...packsOf(p).map(x => unit(x.g, Math.round((wh === 'shop' ? 1 : .5) * int(40, 110))))] })) });
   }
 
   for (let d = 45; d >= 0; d--) {
@@ -78,21 +81,22 @@ export function seed(now = Date.now()) {
     let t = day + 8.5 * 3_600_000;
     const next = () => t += int(25, 95) * 60_000;
     if (int(0, 2) === 0 || d === 0 || d === 6) {
-      const lines = products.filter(() => rnd() < .28).slice(0, 3);
-      if (!lines.length) lines.push(any(products));
-      put({ type: 'in', wh: rnd() < .7 ? 'main' : 'two', at: d ? next() : Math.min(next(), now - 5 * 60_000), ...from(any(sellers)), theirNo: String(int(1000, 9999)), freight: int(6, 16) * 500_000, unload: int(2, 8) * 250_000,
+      // What was not bought yet or is running low comes first, together with other goods of the same supplier.
+      const need = [...products].sort((a, b) => bought.has(a) - bought.has(b) || onHand(a) - onHand(b)), first = need[int(0, 2)], seller = supplierOf(first);
+      const lines = [first, ...need.filter(p => p !== first && supplierOf(p) === seller)].slice(0, int(2, 3));
+      if (put({ type: 'in', wh: rnd() < .7 ? 'main' : 'two', at: d ? next() : Math.min(next(), now - 5 * 60_000), ...from(seller), theirNo: String(int(1000, 9999)), freight: int(6, 16) * 500_000, unload: int(2, 8) * 250_000,
         lines: lines.map(p => {
-          const n = int(2, 8) * 10, units = [load(n)], perKg = buyPrice(p) + int(-4, 4) * 100;
-          return { slug: p.slug, size: BAG, n, per: 'kg', price: perKg, units, loose: 0, g: gramsOf(units), perKg, total: cost(gramsOf(units), perKg) };
-        }) });
+          const bag = bagOf(p), n = bag ? int(3, 9) * 10 : int(4, 10) * 10, size = bag?.g ?? packsOf(p).at(-1).g, units = [bag ? load(p, n) : unit(size, n)], perKg = buyPrice(p) + int(-4, 4) * 100;
+          return { slug: p.slug, size, n, per: 'kg', price: perKg, units, loose: 0, g: gramsOf(units), perKg, total: cost(gramsOf(units), perKg) };
+        }) })) lines.forEach(p => bought.add(p));
     }
     for (let i = int(3, 7); i > 0; i--) {
       const wh = any(['main', 'main', 'main', 'two', 'shop', 'shop']), trial = structuredClone(stock);
       const big = wh !== 'shop' && rnd() < .55, used = new Set();
-      const lines = Array.from({ length: int(1, big ? 2 : 4) }, () => any(products)).filter(p => !used.has(p.slug) && used.add(p.slug)).map(p => {
-        const kind = big ? any(['bag', 'weight']) : any(['pack', 'pack', 'bag', 'weight']);
-        const line = kind === 'bag' ? { size: BAG, n: big ? int(4, 24) : int(1, 3) }
-          : kind === 'pack' ? { size: any(smallPacks(p)).g, n: int(2, 14) } : { size: LOOSE, g: big ? int(2, 12) * 100_000 : int(2, 30) * 1000 };
+      const lines = Array.from({ length: int(1, big ? 2 : 4) }, () => any(big ? bagged : products)).filter(p => !used.has(p.slug) && used.add(p.slug)).map(p => {
+        const bag = bagOf(p), small = packsOf(p), ways = [...(big || !small.length ? [] : ['pack', 'pack']), ...(bag ? ['bag'] : []), ...(p.loose.on ? ['weight'] : [])], kind = any(ways);
+        const line = kind === 'bag' ? { size: bag.g, n: big ? int(4, 24) : int(1, 3) }
+          : kind === 'pack' ? { size: any(small).g, n: int(2, 10) } : { size: LOOSE, g: big ? int(2, 10) * 100_000 : int(2, 30) * 1000 };
         const got = pick(cellOf(trial, wh, p.slug), line), perKg = sellPrice(p, line.size, got.ordered);
         // Bags sold by count are weighed, and never weigh exactly their average.
         if (kind === 'bag' && !got.short) { got.units[0].g += int(-2, 2) * line.n * 100; got.ordered = got.units[0].g; }
@@ -104,26 +108,25 @@ export function seed(now = Date.now()) {
         freight: big ? Math.ceil(kg * 1.5 / 10) * 10_000 : 0, off: 0, lines: lines.map(({ short, ...l }) => l) });
     }
     if (d % 6 === 1) {
-      const p = any(products), u = bagsFrom('main', p.slug, int(8, 20));
+      const p = any(bagged), u = bagsFrom('main', p, int(5, 14));
       if (u) put({ type: 'move', wh: 'main', to: d % 12 === 1 ? 'shop' : 'two', at: next(), received: d > 1 ? t + 5 * 3_600_000 : null, lines: [{ slug: p.slug, units: [u], loose: 0 }] });
     }
     if (d % 9 === 4) {
-      const sale = docs.findLast(x => x.type === 'out' && x.lines.some(l => l.size && l.size < BAG && l.n > 1));
+      const small = l => l.size && !isBag(l.size) && l.n > 1, sale = docs.findLast(x => x.type === 'out' && x.lines.some(small));
       if (sale) {
-        const i = sale.lines.findIndex(l => l.size && l.size < BAG && l.n > 1), l = sale.lines[i], bad = int(0, 1);
+        const i = sale.lines.findIndex(small), l = sale.lines[i], bad = int(0, 1);
         put({ type: 'back', dir: 'in', ref: sale.id, wh: sale.wh, at: next(), customer: sale.customer, party: sale.party, note: bad ? 'بسته پاره' : 'اشتباه در سفارش',
           lines: [{ slug: l.slug, line: i, units: bad ? [] : [unit(l.size, 1)], loose: 0, bad: bad ? [unit(l.size, 1)] : [], badLoose: 0, perKg: l.perKg, total: Math.round(cost(l.size, l.perKg) * paidShare(sale)) }] });
       }
-      const buy = docs.findLast(x => x.type === 'in'), n = int(1, 3);
-      const u = buy && bagsFrom(buy.wh, buy.lines[0].slug, n);
-      if (u) { const l = buy.lines[0]; put({ type: 'back', dir: 'out', ref: buy.id, wh: buy.wh, at: next(), supplier: buy.supplier, party: buy.party, note: 'رطوبت بار', lines: [{ slug: l.slug, line: 0, units: [u], loose: 0, perKg: l.perKg, total: cost(u.g, l.perKg) }] }); }
+      const buy = docs.findLast(x => x.type === 'in' && isBag(x.lines[0].size)), l = buy?.lines[0], u = l && bagsFrom(buy.wh, products.find(p => p.slug === l.slug), int(1, 3));
+      if (u) put({ type: 'back', dir: 'out', ref: buy.id, wh: buy.wh, at: next(), supplier: buy.supplier, party: buy.party, note: 'رطوبت بار', lines: [{ slug: l.slug, line: 0, units: [u], loose: 0, perKg: l.perKg, total: cost(u.g, l.perKg) }] });
     }
     if (d % 8 === 3) {
-      const p = any(products), wh = any(['main', 'two', 'shop']), up = rnd() < .4, u = bagsFrom(wh, p.slug, 1);
-      if (up || u) put({ type: 'fix', wh, at: next(), reason: up ? 'count' : 'waste', note: up ? 'انبارگردانی' : 'کیسه پاره', lines: [{ slug: p.slug, units: up ? [] : [unit(BAG, -1, -u.g)], loose: up ? int(5, 30) * 100 : 0 }] });
+      const p = any(bagged), wh = any(['main', 'two', 'shop']), up = p.loose.on && rnd() < .4, u = bagsFrom(wh, p, 1);
+      if (up || u) put({ type: 'fix', wh, at: next(), reason: up ? 'count' : 'waste', note: up ? 'انبارگردانی' : 'کیسه پاره', lines: [{ slug: p.slug, units: up ? [] : [unit(u.size, -1, -u.g)], loose: up ? int(5, 30) * 100 : 0 }] });
     }
-    if (d % 5 === 2) {
-      const p = any(products), size = smallPacks(p).at(-1).g, waste = int(2, 9) * 100, u = bagsFrom('shop', p.slug, 1), n = u && Math.floor((u.g - waste) / size);
+    if (d % 5 === 2 && filled.length) {
+      const p = any(filled), size = packsOf(p).at(-1).g, waste = int(2, 9) * 100, u = bagsFrom('shop', p, 1), n = u && Math.floor((u.g - waste) / size);
       if (u) put({ type: 'pack', wh: 'shop', at: next(), lines: [{ slug: p.slug, units: [u], loose: 0, made: [unit(size, n)], madeLoose: u.g - waste - n * size, waste }] });
     }
   }
@@ -132,21 +135,21 @@ export function seed(now = Date.now()) {
   const cellFor = slug => freeCell(stock, allHeld(orders, carts, now), 'main', slug);
   const fill = wanted => { const got = pickAll(wanted, cellFor); return wanted.map((l, i) => { const { ordered, short, ...x } = got[i], p = products.find(p => p.slug === l.slug), perKg = sellPrice(p, l.size, ordered); return { ...l, ...x, g: ordered, perKg, total: cost(ordered, perKg) }; }); };
   const order = (status, source, hours, who, wanted, more = {}) => { const no = ++last.out; orders.push({ id: `out-${no}`, no, type: 'out', status, source, wh: 'main', at: now - hours * HOUR, ...to(buyers[who]), freight: 0, off: 0, note: '', lines: fill(wanted), ...more }); };
-  const [white, red, yellow, budgie, canary, pigeon, chick, layer] = products.map(p => p.slug);
-  order('wait', 'phone', 29, 4, [{ slug: layer, size: BAG, n: 6 }]);
-  order('cancelled', 'phone', 21, 2, [{ slug: pigeon, size: LOOSE, g: 120_000 }], { cancelledAt: now - 18 * HOUR });
-  order('queue', 'site', 5, 1, [{ slug: budgie, size: 1_000, n: 12 }, { slug: canary, size: 500, n: 10 }], { address: 'نشانی نمونه' });
-  order('queue', 'phone', 3.2, 0, [{ slug: white, size: LOOSE, g: 1_000_000 }], { freight: 1_500_000 });
-  order('wait', 'phone', 1.5, 5, [{ slug: red, size: BAG, n: 3 }]);
-  order('queue', 'site', .4, 3, [{ slug: yellow, size: 200, n: 20 }, siteLine({ slug: chick, size: BAG, n: 2 })], { address: 'نشانی نمونه' });
-  carts.push({ id: 'cart-1', wh: 'main', until: now + CART_MS * .75, lines: fill([{ slug: white, size: 1_000, n: 5 }, { slug: canary, size: 200, n: 8 }]) });
-  carts.push({ id: 'cart-2', wh: 'main', until: now + CART_MS * .4, lines: fill([siteLine({ slug: red, size: BAG, n: 2 })]) });
-  // The other varieties: opening stock in one or two warehouses, some of them sold out.
-  const more = varieties(products);
-  docs.unshift(...Object.keys(warehouses).map((wh, w) => ({ id: `open-${++last.open}`, no: last.open, type: 'open', wh, at: docs[0].at, lines: more.filter((_, i) => i % 9 && (i + w) % 3).map((p, i) => ({ slug: p.slug, cost: buyPrice(p) + 700, loose: (i % 5) * 9000, units: [unit(BAG, 2 + (i * 5) % 14, (2 + (i * 5) % 14) * BAG + (i % 5 - 3) * 1000), ...smallPacks(p).map((k, j) => unit(k.g, 10 + (i * 3 + j * 11) % 50))] })) })));
-  products.push(...more);
-  // Minimum stock of some products, so the shortage warning has something to show.
-  products.forEach((p, i) => { if (i < 10) p.min = i ? 5_000_000 : 15_000_000; else if (i % 40 === 12) p.min = 500_000; });
+  // The goods with the most stock in the main warehouse, so every sample order can be delivered.
+  const most = (list, size) => { const n = p => cellOf(stock, 'main', p.slug).units.find(u => u.size === size(p))?.n ?? 0; return [...list].sort((a, b) => n(b) - n(a)); };
+  const bags = most(bagged.filter(p => p.loose.on), p => bagOf(p).g), packs = most(products.filter(p => packsOf(p).length && !bags.slice(0, 5).includes(p)), p => packsOf(p)[0].g);
+  const bag = (p, n) => ({ slug: p.slug, size: bagOf(p).g, n }), pack = (p, n, i = 0) => ({ slug: p.slug, size: packsOf(p).at(i).g, n });
+  order('wait', 'phone', 29, 4, [bag(bags[1], 6)]);
+  order('cancelled', 'phone', 21, 2, [{ slug: bags[2].slug, size: LOOSE, g: 120_000 }], { cancelledAt: now - 18 * HOUR });
+  order('queue', 'site', 5, 1, [pack(packs[0], 8), pack(packs[1], 5)], { address: 'نشانی نمونه' });
+  order('queue', 'phone', 3.2, 0, [{ slug: bags[0].slug, size: LOOSE, g: 1_000_000 }], { freight: 1_500_000 });
+  order('wait', 'phone', 1.5, 5, [bag(bags[3], 3)]);
+  order('queue', 'site', .4, 3, [pack(packs[2], 6), siteLine(bag(bags[4], 2))], { address: 'نشانی نمونه' });
+  carts.push({ id: 'cart-1', wh: 'main', until: now + CART_MS * .75, lines: fill([pack(packs[3], 5), pack(packs[4], 4)]) });
+  carts.push({ id: 'cart-2', wh: 'main', until: now + CART_MS * .4, lines: fill([siteLine(bag(bags[2], 2))]) });
+  // Every product has a minimum. The four with the least stock are under it, so the shortage warning has something to show.
+  const round = g => Math.max(1, Math.round(g / 10_000)) * 10_000;
+  [...products].sort((a, b) => onHand(a) - onHand(b)).forEach((p, i) => { p.min = i < 4 ? round(onHand(p) * 1.4) : round(onHand(p) * .35); });
   for (const d of [...docs, ...orders]) d.by = d.source === 'site' ? 'سایت' : BY[d.type] ?? 'انباردار نمونه';
   return { ...lists(), users: sampleUsers(), docs, last, products, orders, carts, suppliers: sellers.map(x => ({ ...x })), customers: buyers.map(x => ({ ...x })), drafts: [] };
 }

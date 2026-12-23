@@ -1,9 +1,11 @@
 // What a product is, and the rules for changing one. No DOM in here.
 //
-//  - Each variety or grade is a product of its own: { slug, code, name, kind, birds, text, active, site, gallery, packs, loose }.
+//  - Each variety or grade is a product of its own: { slug, code, name, brand, kind, birds, text, active, site, gallery, packs, loose }.
 //  - `gallery` is a list of image references; the first one is the cover.
 //  - `packs` are the sizes it is counted in: { g, code, photo, on, site }. The declared weight tells them apart.
-//  - `loose` is always there, because opening a bag makes loose stock. It is sold in person and by phone, never on the site.
+//  - `loose` is always there, because opening a bag makes loose stock. It is sold in person and by phone, never on the site,
+//    and not at all when `on` is false, as with sealed packs of another brand.
+//  - `birds` are the animals it is for; most are birds.
 //  - A product starts with no stock. Stock only comes from documents.
 import { gramsOf, cellOf, unit, LOOSE } from './core.js';
 import { plain } from '../../assets/search.js';
@@ -60,13 +62,12 @@ const put = (to, u) => { to.n += u.n; to.g += u.g; };
  */
 export function figures(stock, held, whs, slug) {
   const rows = new Map(), row = size => { if (!rows.has(size)) rows.set(size, { free: none(), temp: none(), out: none() }); return rows.get(size); };
-  row(LOOSE);
   for (const wh of whs) {
     const kept = held.filter(h => h.slug === slug && h.wh === wh);
     const { left, over } = without(cellOf(stock, wh, slug), kept);
-    for (const h of kept) { for (const u of h.units) put(row(u.size)[h.kind], u); row(LOOSE)[h.kind].g += h.loose; }
+    for (const h of kept) { for (const u of h.units) put(row(u.size)[h.kind], u); if (h.loose) row(LOOSE)[h.kind].g += h.loose; }
     for (const u of left.units) put(row(u.size).free, u);
-    row(LOOSE).free.g += left.loose;
+    if (left.loose) row(LOOSE).free.g += left.loose;
     for (const o of over) row(o.size)[o.kind].g += o.g;
   }
   const total = { free: 0, temp: 0, out: 0 };
@@ -127,7 +128,7 @@ const fold = s => plain(latin(s));
 const index = new WeakMap(); // product -> searchable text; a saved product is a new object, so this never goes stale
 function indexed(p) {
   if (!index.has(p)) index.set(p, { name: fold(p.name), codes: [[null, p.code], ...p.packs.map(k => [k.g, k.code]), [LOOSE, p.loose.code]].map(([g, c]) => [g, fold(c)]),
-    sizes: [...p.packs.filter(k => k.on).map(k => [k.g, fold(packName(k.g)).split(' ')]), [LOOSE, ['فله', 'وزنی']]] });
+    sizes: [...p.packs.filter(k => k.on).map(k => [k.g, fold(packName(k.g)).split(' ')]), ...(p.loose.on === false ? [] : [[LOOSE, ['فله', 'وزنی']]])] });
   return index.get(p);
 }
 /**
@@ -144,7 +145,7 @@ export function searchProducts(list, text, kinds, birds) {
       const code = codes.find(c => c[1] === w) ?? codes.find(c => c[1].startsWith(w)), number = /^\d/.test(w);
       const pack = sizes.find(([, t]) => t.some(x => number ? x === w : w.length > 1 && x.startsWith(w)));
       let hit = code ? code[1] === w ? 9 : 5 : name.startsWith(w) ? 4 : name.includes(` ${w}`) ? 3 : name.includes(w) ? 2 : pack ? 2 : 0;
-      if (!hit) { rest ??= fold([kinds[p.kind], ...p.birds.map(b => birds[b])].join(' ')); hit = rest.includes(w) ? 1 : 0; }
+      if (!hit) { rest ??= fold([p.brand ?? '', kinds[p.kind], ...p.birds.map(b => birds[b])].join(' ')); hit = rest.includes(w) ? 1 : 0; }
       if (!hit) return;
       if (code?.[1] === w && code[0] !== null) size = code[0]; else if (pack && number && !(code?.[1] === w)) size = pack[0]; else if (pack && pack[0] === LOOSE) size = LOOSE;
       score += hit;
