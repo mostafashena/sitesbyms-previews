@@ -58,3 +58,13 @@ Yekan Bakh is first in the font list. Add its licensed files and `@font-face` in
 ## Credits
 
 Photo credits are on the credits page, which must stay linked from the footer. Font: Vazirmatn, SIL OFL. Icons: Lucide, ISC.
+
+## Contact details and information pages
+
+- `assets/contact.js` holds every phone number, messenger id, address and opening hour, used by the contact page, the footer and the
+  contact button. They are samples: while `sample` is true, the links open nothing and say so. Fill in the real values, then set it to false.
+- `_src/legal.mjs` holds the terms, delivery and returns, privacy and FAQ texts. They follow the Electronic Commerce Law (articles 33 to 46
+  and 58 to 61). Have a lawyer review them, and have the client confirm the time promises (marked `promise`) before launch.
+- The shop front on the about page is a brand mockup and is labelled as a sample; replace `assets/img/store-front.webp` with a real photo.
+- The map on the contact page is a drawing. Put the real map link in `contact.map`.
+- The WhatsApp and Telegram icons come from Simple Icons, the Bale icon from aasaam/brand-icons. The marks belong to their owners.

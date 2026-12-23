@@ -4,13 +4,15 @@ import { href, productRoute, articleRoute } from '../assets/routes.js';
 import { ic, card, shot, orderBox, kindName, birdNames, packPrice } from '../assets/views.js';
 import { articles } from './articles.mjs';
 import { descriptions } from './descriptions.mjs';
+import { contact, channels } from '../assets/contact.js';
+import { legal, faq, updated } from './legal.mjs';
 import { existsSync } from 'node:fs';
 
 const photo = (c, n) => `${c.root}assets/img/b/${n}.webp`;
 const link = (c, name, label, sub) => `<a href="${href(name, { ...c, sub })}">${label}</a>`;
 
 export function header(c, active) {
-  const nav = [['products', 'محصولات'], ['home', 'خرید عمده', 'wholesale'], ['magazine', 'مجله']].map(([n, t, sub]) =>
+  const nav = [['products', 'محصولات'], ['home', 'خرید عمده', 'wholesale'], ['magazine', 'مجله'], ['about', 'درباره ما'], ['contact', 'تماس با ما']].map(([n, t, sub]) =>
     `<a href="${href(n, { ...c, sub })}"${active === n && !sub ? ' aria-current="page"' : ''}>${t}</a>`).join('');
   return `<a class="skip" href="#main">رفتن به محتوا</a>
 <header class="top"><div class="wrap">
@@ -25,15 +27,19 @@ export function header(c, active) {
 const finder = (id, label) => `<div class="finder" data-finder><label class="vh" for="${id}">${label}</label>${ic('search')}
   <input id="${id}" type="search" role="combobox" aria-expanded="false" aria-controls="${id}-l" aria-autocomplete="list" autocomplete="off" placeholder="نام محصول یا پرنده"><ul id="${id}-l" role="listbox" aria-label="محصولات" hidden></ul></div>`;
 
+const channel = (h, cls = '') => `<a class="chan ${h.key} ${cls}" href="${h.url}" data-chan${h.key === 'phone' ? '' : ' target="_blank" rel="noopener"'}><i>${ic(h.icon)}</i><span><b>${h.name}</b><small dir="ltr">${h.value}</small></span></a>`;
+
 export const overlays = () => `<dialog class="findbox" data-findbox aria-label="جست‌وجوی محصول"><button class="tool" type="button" data-close aria-label="بستن">${ic('x')}</button>${finder('find-all', 'جست‌وجوی محصول')}</dialog>
-<dialog class="sheet" data-sheetbox aria-labelledby="sheet-t"></dialog>`;
+<dialog class="sheet" data-sheetbox aria-labelledby="sheet-t"></dialog>
+<details class="talk" data-talk><summary aria-label="راه‌های تماس">${ic('message-circle')}${ic('x')}</summary><div>${channels.map(h => channel(h, 'small')).join('')}</div></details>`;
 
 export const footer = c => `<footer class="foot"><div class="wrap">
-  <div class="brand"><img src="${c.root}assets/img/logo-horizontal-on-green.svg" alt="پرنده بازا" width="236" height="85" loading="lazy"><p>مرکز تخصصی ارزن و دان مرغ</p></div>
+  <div class="brand"><img src="${c.root}assets/img/logo-horizontal-on-green.svg" alt="پرنده بازا" width="236" height="85" loading="lazy"><p>مرکز تخصصی ارزن و دان مرغ</p><p class="reach"><a href="${channels[0].url}" data-chan dir="ltr">${contact.phoneText}</a><span>${contact.address}</span></p></div>
   <nav aria-label="محصولات">${Object.entries(kinds).map(([k, t]) => link(c, 'products', t, k)).join('')}${link(c, 'products', 'همه محصولات')}</nav>
-  <nav aria-label="راهنما">${link(c, 'home', 'خرید عمده', 'wholesale')}${link(c, 'magazine', 'مجله')}${link(c, 'cart', 'سبد خرید')}${link(c, 'credits', 'منبع عکس‌ها')}</nav>
+  <nav aria-label="راهنمای خرید">${link(c, 'faq', 'سوال‌های پرتکرار')}${link(c, 'shipping', 'ارسال و مرجوعی')}${link(c, 'terms', 'قوانین خرید')}${link(c, 'privacy', 'حریم خصوصی')}</nav>
+  <nav aria-label="پرنده بازا">${link(c, 'about', 'درباره ما')}${link(c, 'contact', 'تماس با ما')}${link(c, 'magazine', 'مجله')}${link(c, 'credits', 'منبع عکس‌ها')}</nav>
   <div class="trust"><h2>نماد اعتماد</h2><div>${ic('shield')}<b>اینماد</b><small>پس از دریافت کد مشتری</small></div></div>
-  <p class="note">نسخه اولیه برای بررسی. محصولات، قیمت‌ها و موجودی نمونه است و سفارش واقعی ثبت نمی‌شود.</p>
+  <p class="note">نسخه اولیه برای بررسی. محصولات، قیمت‌ها، موجودی و اطلاعات تماس نمونه است و سفارش واقعی ثبت نمی‌شود.</p>
 </div></footer>`;
 
 const story = (c, a, big) => `<article class="story${big ? ' big' : ''}"><a href="${href(articleRoute(a.slug), c)}"><div class="ph"><img src="${photo(c, a.cover)}" alt="" loading="lazy" style="object-position:${a.at}"></div><div><small>${a.topic}، ${num(a.min)} دقیقه</small><h3>${a.title}</h3>${big ? `<p>${a.lead}</p>` : ''}</div></a></article>`;
@@ -121,7 +127,7 @@ const provinces = 'آذربایجان شرقی،آذربایجان غربی،ا�
 const field = (id, label, attrs, cls = '') => `<div class="fld ${cls}"><label for="${id}">${label}</label><input id="${id}" name="${id}" ${attrs} aria-describedby="${id}-e"><p class="err" id="${id}-e"></p></div>`;
 const hold = `<div class="hold" data-hold hidden>${ic('lock-keyhole')}<p><b>موجودی برای شما نگه داشته شده</b><span>تا پایان این زمان به خریدار دیگری فروخته نمی‌شود.</span></p><time data-clock role="timer"></time><i data-hold-bar></i></div>`;
 
-export const checkout = () => `
+export const checkout = c => `
 <section class="check"><div class="wrap" data-checkout><h1>تکمیل خرید</h1>${hold}<div class="cols">
   <form data-order novalidate>
     <fieldset><legend>گیرنده</legend><div class="two">
@@ -134,7 +140,7 @@ export const checkout = () => `
       ${field('city', 'شهر', 'autocomplete="address-level2"')}
       ${field('address', 'نشانی کامل', 'autocomplete="street-address"', 'wide')}
       ${field('postal', 'کد پستی، اختیاری', 'autocomplete="postal-code" inputmode="numeric" dir="ltr" maxlength="12"')}</div></fieldset>
-    <fieldset><legend>پرداخت</legend><p class="payline">${ic('credit-card')}پرداخت اینترنتی با کارت بانکی</p></fieldset>
+    <fieldset><legend>پرداخت</legend><p class="payline">${ic('credit-card')}پرداخت اینترنتی با کارت بانکی</p><p class="agree">با پرداخت، ${link(c, 'terms', 'قوانین خرید')} و ${link(c, 'shipping', 'شرایط ارسال و مرجوعی')} را می‌پذیرید.</p></fieldset>
     <p class="msg bad" data-form-msg role="alert"></p>
     <button class="btn y wide" type="submit">پرداخت <span data-pay></span></button>
   </form>
@@ -164,3 +170,46 @@ export const article = (c, a) => `<article class="post"><div class="wrap">
 export const creditsPage = () => `<section class="post"><div class="wrap"><h1>منبع عکس‌ها</h1><p class="lead">این عکس‌ها با مجوز <span dir="ltr">CC BY 2.0</span> استفاده و برای سایت برش داده شده‌اند. عکس کیسه‌ها، بسته‌ها و دانه‌ها تصویر سه‌بعدی نمونه است.</p>
   <ul class="credits">${credits.map(([t, a, u]) => `<li><span>${t}</span><a href="${u}" target="_blank" rel="noopener" dir="ltr">${a.replace('&', '&amp;')}</a></li>`).join('')}</ul></div></section>`;
 export { packPrice };
+
+/* ---------- information pages ---------- */
+const crumbs = (c, t) => `<nav class="crumb" aria-label="مسیر">${link(c, 'home', 'خانه')}<span aria-current="page">${t}</span></nav>`;
+const askUs = (c, title = 'جواب سوالتان را پیدا نکردید؟') => `<div class="askus"><h2>${title}</h2><div>${channels.map(h => channel(h, 'small')).join('')}</div></div>`;
+
+export const about = c => `<section class="info-page"><div class="wrap">${crumbs(c, 'درباره ما')}
+  <figure class="front"><img src="${c.root}assets/img/store-front.webp" alt="نمای فروشگاه پرنده بازا" width="1500" height="780" fetchpriority="high"><figcaption>تصویر نمونه فروشگاه</figcaption></figure>
+  <div class="intro"><h1>درباره پرنده بازا</h1><div><p>پرنده بازا مرکز تخصصی ارزن و دان مرغ است. از بسته ۲۰۰ گرمی برای یک جفت مرغ عشق تا بار چند تنی برای مرغداری و پرنده‌فروشی، همه را از یک جا می‌فرستیم.</p>
+    <p>خرید دان باید ساده باشد: بدانید چه می‌خرید، چند کیلو می‌گیرید و چقدر می‌پردازید. این سایت را برای همین ساخته‌ایم.</p></div></div>
+  <ul class="ways">${[['وزن کامل', 'کیسه‌ها همیشه دقیقا ۵۰ کیلو نیستند. بار شما را پیش از ارسال وزن می‌کنیم تا همان وزنی به دستتان برسد که خریده‌اید.'], ['اول بار قدیمی‌تر', 'دان را به ترتیب ورود به انبار می‌فروشیم تا هیچ کیسه‌ای در انبار کهنه نشود.'], ['بسته به اندازه نیاز', 'برای یک پرنده لازم نیست کیسه بخرید و برای یک سالن لازم نیست بسته‌بسته بشمارید. هر دو را داریم.']].map(([t, p]) => `<li><h3>${t}</h3><p>${p}</p></li>`).join('')}</ul>
+  <div class="head second"><h2>چه می‌فروشیم</h2></div>
+  <div class="sells">${[['millet', 'yellow-millet'], ['mix', 'pigeon-mix'], ['feed', 'layer-feed']].map(([k, s]) => `<a href="${href('products', { ...c, sub: k })}"><img src="${shot(c, s, 'bowl')}" alt="" width="900" height="900" loading="lazy"><b>${kinds[k]}</b></a>`).join('')}</div>
+  ${askUs(c, 'برای خرید عمده یا مشاوره')}
+</div></section>`;
+
+const sampleMap = `<svg viewBox="0 0 640 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="640" height="420" fill="#E9E1CE"/><path d="M0 330C120 300 170 360 300 330S520 250 640 280V420H0Z" fill="#CFE0D2"/><rect x="430" y="36" width="150" height="96" rx="14" fill="#CFE0D2"/><g fill="none" stroke="#fff" stroke-linecap="round"><path d="M-20 210H660M210-20V440" stroke-width="26"/><path d="M-20 90 660 150M400-20 470 440M90-20V440M-20 300 420 260" stroke-width="12"/></g><g fill="#DDD3BB"><rect x="116" y="112" width="66" height="70" rx="8"/><rect x="246" y="128" width="58" height="52" rx="8"/><rect x="318" y="134" width="74" height="46" rx="8"/><rect x="246" y="236" width="80" height="22" rx="8"/><rect x="116" y="236" width="60" height="36" rx="8"/></g></svg>`;
+
+export const contactPage = c => `<section class="info-page"><div class="wrap">${crumbs(c, 'تماس با ما')}
+  <div class="reachus"><div class="talkbox"><h1>تماس با ما</h1><p>برای سفارش تلفنی، خرید عمده، فله یا پیگیری سفارش.</p><p class="opened" data-open hidden></p>
+    <div class="chans">${channels.map(h => channel(h)).join('')}</div></div>
+   <div class="place"><div class="map">${sampleMap}<span class="pin">${ic('map-pin')}</span></div>
+    <div class="addr"><div><h2>فروشگاه و انبار</h2><p>${contact.address}</p></div><a class="btn g" href="${contact.map}" data-chan target="_blank" rel="noopener">${ic('navigation')}مسیریابی</a></div></div></div>
+  <div class="cards3"><div><h2>ساعت کار</h2><dl>${contact.hours.map(h => `<div><dt>${h.name}</dt><dd>${h.from ? `${num(h.from)} تا ${num(h.to)}` : 'تعطیل'}</dd></div>`).join('')}</dl></div>
+   <div><h2>شکایت و پیگیری</h2><p>شماره سفارش را همراه عکس بفرستید تا زودتر رسیدگی کنیم.</p><a class="mail" href="mailto:${contact.email}" data-chan dir="ltr">${ic('mail')}${contact.email}</a>${link(c, 'shipping', 'شرایط ارسال و مرجوعی')}</div>
+   <div><h2>مشخصات فروشنده</h2><p>نام حقوقی، شناسه ملی و کد پستی پیش از راه‌اندازی اینجا نوشته می‌شود.</p></div></div>
+</div></section>`;
+
+const helpNav = (c, active) => `<nav class="helpnav" aria-label="راهنمای خرید">${[['faq', 'سوال‌های پرتکرار'], ['shipping', 'ارسال و مرجوعی'], ['terms', 'قوانین خرید'], ['privacy', 'حریم خصوصی']].map(([n, t]) => `<a href="${href(n, c)}"${n === active ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+
+export const legalPage = (c, key) => {
+  const p = legal[key];
+  return `<section class="info-page"><div class="wrap">${crumbs(c, p.title)}${helpNav(c, key)}
+  <h1>${p.title}</h1><p class="sub">${p.lead}</p>
+  <ul class="points">${p.points.map(([i, t]) => `<li>${ic(i)}<b>${t}</b></li>`).join('')}</ul>
+  <div class="paper"><nav class="toc" aria-label="بخش‌های این صفحه">${p.parts.map(([id, t]) => link(c, key, t, id)).join('')}</nav>
+   <div class="text">${p.parts.map(([id, t, html]) => `<section id="${id}"><h2>${t}</h2>${html}</section>`).join('')}<p class="date">آخرین تغییر: ${updated}</p></div></div>
+  ${askUs(c, 'سوالی دارید؟')}</div></section>`;
+};
+
+export const faqPage = c => `<section class="info-page"><div class="wrap">${crumbs(c, 'سوال‌های پرتکرار')}${helpNav(c, 'faq')}
+  <h1>سوال‌های پرتکرار</h1>
+  ${faq.map(([group, list]) => `<div class="qa"><h2>${group}</h2><div>${list.map(([q, a, more]) => `<details><summary>${q}${ic('plus')}</summary><p>${a}</p>${more ? `<a class="more" href="${href(more[0], c)}">${more[1]} ${ic('arrow-left')}</a>` : ''}</details>`).join('')}</div></div>`).join('')}
+  ${askUs(c)}</div></section>`;

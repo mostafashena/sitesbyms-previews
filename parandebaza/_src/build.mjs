@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { products } from '../assets/catalog.js';
 import { pathOf, productRoute, articleRoute } from '../assets/routes.js';
 import { articles } from './articles.mjs';
+import { legal } from './legal.mjs';
 import * as t from './templates.mjs';
 
 const src = dirname(fileURLToPath(import.meta.url)), out = join(src, '..');
@@ -25,6 +26,10 @@ const pages = [
   ['invoice', `فاکتور | ${site}`, 'فاکتور سفارش', t.invoice],
   ['magazine', `مجله | ${site}`, 'خواندنی‌های کوتاه درباره انتخاب، خرید و نگهداری دان.', t.magazine],
   ...articles.map(a => [articleRoute(a.slug), `${a.title} | ${site}`, a.lead, c => t.article(c, a)]),
+  ['about', `درباره ما | ${site}`, 'پرنده بازا، مرکز تخصصی ارزن و دان مرغ.', t.about],
+  ['contact', `تماس با ما | ${site}`, 'تلفن، واتساپ، بله، تلگرام، نشانی و ساعت کار پرنده بازا.', t.contactPage],
+  ['faq', `سوال‌های پرتکرار | ${site}`, 'پاسخ سوال‌های رایج درباره سفارش، وزن، ارسال و برگشت کالا.', t.faqPage],
+  ...Object.entries(legal).map(([key, p]) => [key, `${p.title} | ${site}`, p.lead, c => t.legalPage(c, key)]),
   ['credits', `منبع عکس‌ها | ${site}`, 'منبع و مجوز عکس‌های سایت', t.creditsPage],
 ];
 

@@ -4,6 +4,7 @@ import { num, toman, weight, packName, packCount, readAmount, latin, loadText, w
 import { href, productRoute } from './routes.js';
 import { search, plain } from './search.js';
 import { makeHolds, HOLD_MS } from './holds.js';
+import { contact, isOpen } from './contact.js';
 import { ic, shot, orderBox, step } from './views.js';
 
 const html = document.documentElement;
@@ -403,13 +404,19 @@ function invoicePage(root, sub) {
 function mount(name, sub) {
   $('[data-toast]').classList.remove('on');
   const main = $('main');
+  // Only the tab row moves: scrollIntoView would cancel the browser's own scroll to a #section.
+  const tab = $('.helpnav [aria-current]');
+  if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - (tab.parentElement.clientWidth - tab.offsetWidth) / 2;
   if (name === 'home') home(main);
   else if (name === 'products') plp(main, sub);
   else if (name === 'cart') cartPage(main);
   else if (name === 'checkout') checkoutPage(main);
   else if (name === 'failed') failedPage(main);
   else if (name === 'invoice') invoicePage(main, sub);
-  else if (name.startsWith('p-')) { gallery($('[data-gallery]', main)); order($('[data-order-box]', main)); }
+  else if (name === 'contact') {
+    const o = $('[data-open]', main), open = isOpen(new Date());
+    o.textContent = open ? 'الان باز است' : 'الان بسته است؛ پیام بگذارید'; o.classList.toggle('on', open); o.hidden = false;
+  } else if (name.startsWith('p-')) { gallery($('[data-gallery]', main)); order($('[data-order-box]', main)); }
 }
 
 finder($('[data-findbox] [data-finder]'), slug => { $('[data-findbox]').close(); visit(productRoute(slug)); });
@@ -419,9 +426,12 @@ document.addEventListener('click', e => {
   if (sheet) openSheet(sheet.dataset.sheet);
   if (e.target.closest('[data-find]')) { $('[data-findbox]').showModal(); $('#find-all').focus(); }
   if (d && (e.target.closest('[data-close]') || e.target.closest('a') || (e.target === d && !d.matches('.gate')))) d.close();
+  const talk = $('[data-talk]'), chan = e.target.closest('[data-chan]');
+  if (chan && contact.sample) { e.preventDefault(); toast('این اطلاعات تماس نمونه است و هنوز به جایی وصل نیست.', false); }
+  if (talk.open && (!talk.contains(e.target) || chan)) talk.open = false;
   if (e.target.closest('.toast a')) $('[data-toast]').classList.remove('on');
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') $('.menu').open = false; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('.menu').open = false; $('[data-talk]').open = false; } });
 addEventListener('storage', e => { if (e.key === CART) { lines = cleanLines(local.get(CART), bySlug); badge(); if (html.dataset.page === 'cart') location.reload(); } });
 // Coming back with the browser's Back button can show a page kept from before the cart changed.
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
@@ -441,7 +451,7 @@ if (ctx.preview) {
     }
     document.body.classList.remove('locked');
     html.dataset.page = name; mount(name, sub);
-    const spot = name === 'home' && sub && document.getElementById(sub);
+    const spot = sub && !name.startsWith('p-') && document.getElementById(sub);
     if (spot) spot.scrollIntoView(); else if (!first) scrollTo({ top: 0, behavior: 'instant' });
     first = false;
   };
