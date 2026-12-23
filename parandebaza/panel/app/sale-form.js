@@ -6,11 +6,10 @@ import { pickAll, orderedGrams } from './orders-core.js';
 import { popular } from './products-core.js';
 import { margin } from './buying-core.js';
 import { sellPrice } from './seed.js';
-import { personCard, personProblem, keepPerson } from './people.js';
+import { personCard, personProblem, keepPerson, walkIn, WALK_IN } from './people.js';
 import { goodsPicker } from './goods.js';
 import { ic, seg, whSelect, amount, typed, typedInt, kilo, weight, money, num, fa, contents, packName, esc, toast, head, field } from './ui.js';
 
-const WALK_IN = 'c9';
 const ends = { now: 'همین حالا', queue: 'ارسال بعدی', wait: 'نگه داشتن' };
 const about = { now: 'کالا همین حالا از انبار خارج می‌شود.', queue: 'تا تأیید ارسال، در موجودی ارسالی می‌ماند.', wait: 'برای مشتری کنار می‌رود و بعد از ۲۴ ساعت یادآوری می‌شود.' };
 const done = { now: 'ثبت و خروج کالا', queue: 'ثبت سفارش', wait: 'نگه داشتن کالا' };
@@ -18,7 +17,7 @@ const fresh = () => ({ wh: myWhs()[0], person: null, source: 'shop', end: 'now',
 let f = null; // kept while the panel is open, so leaving the page does not lose the order
 export const dropSale = () => { f = null; };
 export function copySale(d) {
-  f = { ...fresh(), wh: myWhs().includes(d.wh) ? d.wh : myWhs()[0], person: d.customer ? { ...personById('customers', d.customer) } : null, source: d.source === 'shop' ? 'shop' : 'phone', end: d.source === 'shop' ? 'now' : 'queue', freight: d.freight ?? 0, off: d.off ?? 0,
+  f = { ...fresh(), wh: myWhs().includes(d.wh) ? d.wh : myWhs()[0], person: d.customer === WALK_IN ? walkIn(d.party, d.phone) : d.customer ? { ...personById('customers', d.customer) } : null, source: d.source === 'shop' ? 'shop' : 'phone', end: d.source === 'shop' ? 'now' : 'queue', freight: d.freight ?? 0, off: d.off ?? 0,
     lines: d.lines.filter(l => bySlug[l.slug]?.active).map(l => ({ slug: l.slug, size: l.size, qty: l.size ? l.n : l.g / 1000, price: 0, own: false })) };
 }
 const real = l => l.size ? { slug: l.slug, size: l.size, n: l.qty } : { slug: l.slug, size: LOOSE, g: Math.round(l.qty * 1000) };
@@ -116,7 +115,7 @@ export function saleForm(main) {
     if (bad >= 0) { const l = f.lines[bad], name = bySlug[l.slug].name; return stop(w.lines[bad].short ? `موجودی ${name} در ${warehouses[f.wh]} کافی نیست.` : `تعداد و قیمت ${name} را کامل کنید.`, ul.children[bad].querySelector(l.qty > 0 && !(l.price > 0) ? '[data-price]' : '[data-qty]')); }
     if (Number.isNaN(f.freight) || Number.isNaN(f.off)) return stop('کرایه و تخفیف را با عدد بنویسید.', $(Number.isNaN(f.freight) ? '[data-freight]' : '[data-off]'));
     if (f.off > w.goods) return stop('تخفیف از مبلغ کالا بیشتر است.', $('[data-off]'));
-    const c = keepPerson('customers', f.person); f.person = { ...c };
+    const c = keepPerson('customers', f.person);
     const doc = { wh: f.wh, customer: c.id, party: c.name, phone: c.phone, address: c.address, source: f.source, freight: f.freight, off: f.off, note: f.note.trim(), at: Date.now(), lines: w.lines.map(({ ok, short, ...l }) => l) };
     const saved = f.end === 'now' ? record({ type: 'out', ...doc }) : addOrder({ ...doc, status: f.end });
     if (!saved) return stop('موجودی همین الان تغییر کرد. دوباره بررسی کنید.');

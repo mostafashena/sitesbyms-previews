@@ -45,13 +45,17 @@ export function goodsPicker(el, o) {
   const move = by => { at = Math.max(0, Math.min(Math.min(found.length, SHOWN) - 1, at + by)); mark(); };
 
   if (o.open) draw();
-  el.addEventListener('focusin', () => { if (box.hidden) show(true); });
+  // Only the search box opens the results; a filter opens its own list, and the results follow once something is chosen.
+  input.addEventListener('focus', () => { if (box.hidden) show(true); });
   input.addEventListener('click', () => { if (box.hidden) show(true); });
-  el.addEventListener('focusout', e => { if (!el.contains(e.relatedTarget)) show(false); });
-  box.onmousedown = e => { if (e.target.closest('button')) e.preventDefault(); };
+  input.addEventListener('blur', () => show(false));
+  const outside = e => { if (!el.isConnected) document.removeEventListener('pointerdown', outside); else if (!el.contains(e.target)) show(false); };
+  document.addEventListener('pointerdown', outside);
+  el.addEventListener('focusout', e => { if (e.relatedTarget && !el.contains(e.relatedTarget)) show(false); });
+  box.onmousedown = e => e.preventDefault();
   el.onclick = e => { const b = e.target.closest('[data-slug]'); if (!b) return; e.stopPropagation(); const hit = found.find(x => x.p.slug === b.dataset.slug); take(b.dataset.slug, b.dataset.size === undefined ? hit?.size ?? sizes(bySlug[b.dataset.slug])[0] : Number(b.dataset.size)); };
   el.oninput = e => { e.stopPropagation(); if (e.target === input) { at = 0; if (box.hidden) show(true); else draw(); } };
-  el.onchange = e => { e.stopPropagation(); if (e.target.matches('[data-kind]')) kind = e.target.value; else if (e.target.matches('[data-bird]')) bird = e.target.value; else return; at = 0; draw(); };
+  el.onchange = e => { e.stopPropagation(); if (e.target.matches('[data-kind]')) kind = e.target.value; else if (e.target.matches('[data-bird]')) bird = e.target.value; else return; at = 0; if (box.hidden) show(true); else draw(); };
   el.onkeydown = e => {
     if (e.target !== input) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (box.hidden) show(true); else move(e.key === 'ArrowDown' ? 1 : -1); }

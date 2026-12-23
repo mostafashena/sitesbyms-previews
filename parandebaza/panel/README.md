@@ -15,6 +15,7 @@ Persian admin panel as a single static page. No build step and no runtime depend
 | `app/lists.js`, `doc.js` | One list page and one document page for every kind of document |
 | `app/product-form.js`, `entry-form.js`, `sale-form.js`, `stock-forms.js`, `prepare.js`, `amend.js`, `prices.js` | Forms |
 | `app/goods.js` | The one goods chooser used in every form (F2 jumps to it) |
+| `app/select.js` | The one dropdown: a list under the button, or a sheet on a phone |
 | `app/names.js` | Adding and editing categories and birds |
 | `app/ui.js` | Formatting, Persian calendar, dialogs, and the shared pattern: `head`, `table`, `listPage`, `section`, `formPage`, `goodRow`. New pages should be built from these |
 
@@ -29,6 +30,7 @@ Test with `node --test _test/*.mjs`.
 - Exit: `cart` to `queue` (paid on the site or confirmed by phone) to sent. `wait` is an undecided phone order, with a reminder after 24 hours. Cancelling frees the goods. Goods leave the stock when the sending is confirmed.
 - The ordered weight is charged and delivered in full: oldest bags first, the gap from loose stock, and a bag is opened if loose stock runs out.
 - A confirmed invoice is never edited. Returns and corrections are documents of their own with `ref` to it. Damaged goods returned by a customer never enter the stock.
+- An in-person buyer needs no customer record: the optional name stays on the invoice, and a switch adds the buyer to the customers.
 - Selling below cost gives a warning and is not blocked.
 - A transfer leaves the first warehouse at once and enters the second when its receipt is confirmed.
 - A user has a list of rights and warehouses. Purchase prices and profit show only with the `cost` right; without it an entry stays a draft until someone with the right adds the prices. Every document keeps who recorded it.

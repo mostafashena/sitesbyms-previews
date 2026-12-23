@@ -33,6 +33,11 @@ const personForm = (side, old = {}) => new Promise(done => {
   d.addEventListener('close', () => done(made));
 });
 
+export const WALK_IN = 'c9';
+/** A buyer in the shop who is not in the list of customers. The name is optional and stays on the invoice; `keep` adds the buyer to the list. */
+export const walkIn = (name = '', phone = '') => ({ id: WALK_IN, name: name === personById('customers', WALK_IN)?.name ? '' : name, phone, address: '', keep: false });
+const chosen = (side, id) => id === WALK_IN ? walkIn() : { ...personById(side, id) };
+
 /**
  * Finds a person, or takes the details of a new one, right on the page. `f.person` holds { id?, name, phone, address } or null.
  * `quick` is a list of ids offered as buttons.
@@ -45,24 +50,34 @@ export function personCard(el, side, f, { onChange, quick = [] }) {
       el.innerHTML = `<div class="finderrow"><div data-who></div>${quick.map(id => personById(side, id)).filter(Boolean).map(q => `<button type="button" class="btn soft" data-quick="${q.id}">${esc(q.name)}</button>`).join('')}</div>`;
       const input = finder(el.querySelector('[data-who]'), { hint: `نام یا تلفن ${t.one}`, list: q => people(side).filter(s => matches(s, q)).map(s => ({ id: s.id, html: `<span class="ava">${esc(s.name.slice(0, 1))}</span><span><b>${esc(s.name)}</b><small>${[phone(s), esc(s.address)].filter(Boolean).join('، ') || 'تلفن ثبت نشده'}</small></span>` })),
         more: q => q.trim() ? `ثبت «${esc(q.trim())}» به عنوان ${t.one} تازه` : `${t.one} تازه`,
-        onPick: id => { f.person = { ...personById(side, id) }; draw(); onChange(); }, onMore: text => { const tel = /^[\d+\-\s]{4,}$/.test(latin(text)); f.person = { name: tel ? '' : text, phone: tel ? text : '', address: '' }; draw(true); onChange(); } });
+        onPick: id => { f.person = chosen(side, id); draw(); onChange(); }, onMore: text => { const tel = /^[\d+\-\s]{4,}$/.test(latin(text)); f.person = { name: tel ? '' : text, phone: tel ? text : '', address: '' }; draw(true); onChange(); } });
       if (focus) input.focus();
+    } else if (p.id === WALK_IN) {
+      el.innerHTML = `<div class="inputs whois walk">${field('نام و نام خانوادگی خریدار حضوری', `<input data-p="name" autocomplete="off" placeholder="اختیاری" value="${esc(p.name)}">`)}${field('تلفن', `<input data-p="phone" type="tel" dir="ltr" autocomplete="off" value="${esc(p.phone)}">`)}<button type="button" class="link" data-other>${ic('search')}تغییر ${t.one}</button></div><label class="switch"><span>در فهرست مشتری‌ها هم ثبت شود</span><input type="checkbox" role="switch" data-keep${p.keep ? ' checked' : ''}></label>`;
+      if (focus) el.querySelector('[data-p=name]').focus();
     } else {
       el.innerHTML = `<div class="inputs whois">${field(`نام ${t.one}`, `<input data-p="name" autocomplete="off" value="${esc(p.name)}"${p.id ? ' readonly' : ''}>`)}${field('تلفن', `<input data-p="phone" type="tel" dir="ltr" autocomplete="off" value="${esc(p.phone)}">`)}${field('آدرس', `<input data-p="address" autocomplete="off" value="${esc(p.address)}">`, 'grow')}<button type="button" class="link" data-other>${ic('search')}تغییر ${t.one}</button></div>${p.id ? '' : `<p class="hint">${t.one} تازه است و همراه فاکتور ثبت می‌شود.</p>`}`;
       if (focus) el.querySelector(p.name ? '[data-p=phone]' : '[data-p=name]').focus();
     }
   };
   el.oninput = e => { if (e.target.dataset.p) { f.person[e.target.dataset.p] = e.target.value; onChange(); } };
+  el.onchange = e => { if (e.target.matches('[data-keep]')) { f.person.keep = e.target.checked; onChange(); } };
   el.onclick = e => {
     const q = e.target.closest('[data-quick]');
-    if (q) { f.person = { ...personById(side, q.dataset.quick) }; draw(); onChange(); }
+    if (q) { f.person = chosen(side, q.dataset.quick); draw(true); onChange(); }
     if (e.target.closest('[data-other]')) { f.person = null; draw(true); onChange(); }
   };
   draw();
 }
 /** Checks the person of a form: a text to show, or an empty one. */
-export const personProblem = (side, p) => !p ? `${words[side].one} را انتخاب کنید.` : !p.name.trim() ? `نام ${words[side].one} را بنویسید.` : taken(side, p) ? `${words[side].one}ی با این نام هست. از جست‌وجو انتخابش کنید.` : '';
-export const keepPerson = (side, p) => savePerson(side, { ...p, name: p.name.trim(), phone: (p.phone ?? '').trim(), address: (p.address ?? '').trim() });
+export const personProblem = (side, p) => { const one = words[side].one; return !p ? `${one} را انتخاب کنید.` : p.id === WALK_IN && !p.keep ? '' : !p.name.trim() ? `نام ${one} را بنویسید.` : taken(side, p) ? `${one}ی با این نام هست. از جست‌وجو انتخابش کنید.` : ''; };
+/** Saves the person of a form and gives { id, name, phone, address } for the invoice. */
+export function keepPerson(side, { keep, ...p }) {
+  const full = { ...p, name: p.name.trim(), phone: (p.phone ?? '').trim(), address: (p.address ?? '').trim() };
+  if (p.id !== WALK_IN) return savePerson(side, full);
+  if (keep) return savePerson(side, { ...full, id: undefined });
+  return { ...full, name: full.name || personById(side, WALK_IN).name };
+}
 
 const views = { suppliers: {}, customers: {} };
 export function personList(main, side) {

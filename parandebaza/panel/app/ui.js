@@ -1,4 +1,5 @@
 // Shared pieces of the panel: formatting, small widgets, dialogs.
+import { select } from './select.js';
 import { num, weight, packName, packCount, latin, readAmount, words } from '../../assets/format.js';
 import { BAG_FROM, countOf } from './core.js';
 import { bySlug, kinds, birds, warehouses, myWhs } from './data.js';
@@ -84,7 +85,7 @@ document.addEventListener('pointerdown', e => { for (const c of document.querySe
 
 /* form controls */
 export const seg = (name, options, value) => `<div class="seg" role="radiogroup">${Object.entries(options).map(([v, t]) => `<label><input type="radio" name="${name}" value="${v}"${v === String(value) ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
-export const select = (attrs, options, value) => `<span class="select"><select ${attrs}>${options.map(([v, t]) => `<option value="${v}"${String(v) === String(value) ? ' selected' : ''}>${t}</option>`).join('')}</select>${ic('chevron-down')}</span>`;
+export { select };
 export const whSelect = (attrs, value) => select(attrs, myWhs().map(w => [w, warehouses[w]]), value);
 export const amount = (attrs, value, unit, label) => `<span class="amount"><input ${attrs} inputmode="decimal" autocomplete="off" value="${value ? num(value) : ''}" placeholder="۰" aria-label="${label}">${unit ? `<i>${unit}</i>` : ''}</span>`;
 /** Number typed in a field; 0 when empty, NaN when it is not a number. */
