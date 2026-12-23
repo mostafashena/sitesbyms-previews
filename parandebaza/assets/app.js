@@ -157,7 +157,8 @@ function finder(el, onPick) {
   });
   listbox.addEventListener('pointerdown', e => e.preventDefault());
   listbox.addEventListener('click', e => { const o = e.target.closest('[role=option]'); if (o) pick(o); });
-  input.addEventListener('blur', close);
+  // In the search panel the list stays when the phone keyboard is put away.
+  input.addEventListener('blur', () => { if (!input.closest('dialog')) close(); });
   return { draw };
 }
 
@@ -419,12 +420,24 @@ function mount(name, sub) {
   } else if (name.startsWith('p-')) { gallery($('[data-gallery]', main)); order($('[data-order-box]', main)); }
 }
 
+/* iOS does not shrink the page for the keyboard: it slides everything up, fixed panels included. So panels follow the part of
+   the screen that is really visible: --vt from the top, --vb from the bottom, --vh high. */
+const eye = window.visualViewport, probe = document.body.appendChild(document.createElement('div'));
+probe.className = 'probe';
+function fit() {
+  const set = (k, v) => v === null ? html.style.removeProperty(k) : html.style.setProperty(k, `${Math.round(v)}px`);
+  const free = probe.offsetHeight - eye.height, moved = eye.scale < 1.02 && (free > 1 || eye.offsetTop > 1);
+  set('--vt', moved ? eye.offsetTop : null); set('--vh', moved ? eye.height : null);
+  set('--vb', moved ? Math.max(0, free - eye.offsetTop) : null);
+}
+if (eye) { eye.addEventListener('resize', fit); eye.addEventListener('scroll', fit); }
+
 finder($('[data-findbox] [data-finder]'), slug => { $('[data-findbox]').close(); visit(productRoute(slug)); });
 document.addEventListener('click', e => {
   const menu = $('.menu'), sheet = e.target.closest('[data-sheet]'), d = e.target.closest('dialog');
   if (menu.open && (!menu.contains(e.target) || e.target.closest('a'))) menu.open = false;
   if (sheet) openSheet(sheet.dataset.sheet);
-  if (e.target.closest('[data-find]')) { $('[data-findbox]').showModal(); $('#find-all').focus(); }
+  if (e.target.closest('[data-find]')) { $('[data-findbox]').showModal(); $('#find-all').focus({ preventScroll: true }); }
   if (d && (e.target.closest('[data-close]') || e.target.closest('a') || (e.target === d && !d.matches('.gate')))) d.close();
   const talk = $('[data-talk]'), chan = e.target.closest('[data-chan]');
   if (chan && contact.sample) { e.preventDefault(); toast('این اطلاعات تماس نمونه است و هنوز به جایی وصل نیست.', false); }

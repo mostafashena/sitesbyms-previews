@@ -34,10 +34,12 @@ export const overlays = () => `<dialog class="findbox" data-findbox aria-label="
 <details class="talk" data-talk><summary aria-label="راه‌های تماس">${ic('message-circle')}${ic('x')}</summary><div>${channels.map(h => channel(h, 'small')).join('')}</div></details>`;
 
 export const footer = c => `<footer class="foot"><div class="wrap">
+  <div class="call"><img src="${c.root}assets/img/pallet.webp" alt="" loading="lazy"><div><h2>سفارش و مشاوره</h2><a class="tel" href="${channels[0].url}" data-chan dir="ltr">${contact.phoneText}</a><p>${contact.address}</p></div>
+   <ul>${channels.map(h => `<li><a class="${h.key}" href="${h.url}" data-chan${h.key === 'phone' ? '' : ' target="_blank" rel="noopener"'}>${ic(h.icon)}<span>${h.key === 'phone' ? 'تماس' : h.name}</span></a></li>`).join('')}</ul></div>
   <div class="brand"><img src="${c.root}assets/img/logo-horizontal-on-green.svg" alt="پرنده بازا" width="236" height="85" loading="lazy"><p>مرکز تخصصی ارزن و دان مرغ</p><p class="reach"><a href="${channels[0].url}" data-chan dir="ltr">${contact.phoneText}</a><span>${contact.address}</span></p></div>
-  <nav aria-label="محصولات">${Object.entries(kinds).map(([k, t]) => link(c, 'products', t, k)).join('')}${link(c, 'products', 'همه محصولات')}</nav>
-  <nav aria-label="راهنمای خرید">${link(c, 'faq', 'سوال‌های پرتکرار')}${link(c, 'shipping', 'ارسال و مرجوعی')}${link(c, 'terms', 'قوانین خرید')}${link(c, 'privacy', 'حریم خصوصی')}</nav>
-  <nav aria-label="پرنده بازا">${link(c, 'about', 'درباره ما')}${link(c, 'contact', 'تماس با ما')}${link(c, 'magazine', 'مجله')}${link(c, 'credits', 'منبع عکس‌ها')}</nav>
+  <nav class="goods" aria-label="محصولات"><h2>محصولات</h2>${Object.entries(kinds).map(([k, t]) => link(c, 'products', t, k)).join('')}${link(c, 'products', 'همه محصولات')}</nav>
+  <nav aria-label="راهنمای خرید"><h2>راهنمای خرید</h2>${link(c, 'faq', 'سوال‌های پرتکرار')}${link(c, 'shipping', 'ارسال و مرجوعی')}${link(c, 'terms', 'قوانین خرید')}${link(c, 'privacy', 'حریم خصوصی')}</nav>
+  <nav aria-label="پرنده بازا"><h2>پرنده بازا</h2>${link(c, 'about', 'درباره ما')}${link(c, 'contact', 'تماس با ما')}${link(c, 'magazine', 'مجله')}${link(c, 'credits', 'منبع عکس‌ها')}</nav>
   <div class="trust"><h2>نماد اعتماد</h2><div>${ic('shield')}<b>اینماد</b><small>پس از دریافت کد مشتری</small></div></div>
   <p class="note">نسخه اولیه برای بررسی. محصولات، قیمت‌ها، موجودی و اطلاعات تماس نمونه است و سفارش واقعی ثبت نمی‌شود.</p>
 </div></footer>`;
@@ -177,9 +179,8 @@ const askUs = (c, title = 'جواب سوالتان را پیدا نکردید؟'
 
 export const about = c => `<section class="info-page"><div class="wrap">${crumbs(c, 'درباره ما')}
   <figure class="front"><img src="${c.root}assets/img/store-front.webp" alt="نمای فروشگاه پرنده بازا" width="1500" height="780" fetchpriority="high"><figcaption>تصویر نمونه فروشگاه</figcaption></figure>
-  <div class="intro"><h1>درباره پرنده بازا</h1><div><p>پرنده بازا مرکز تخصصی ارزن و دان مرغ است. از بسته ۲۰۰ گرمی برای یک جفت مرغ عشق تا بار چند تنی برای مرغداری و پرنده‌فروشی، همه را از یک جا می‌فرستیم.</p>
-    <p>خرید دان باید ساده باشد: بدانید چه می‌خرید، چند کیلو می‌گیرید و چقدر می‌پردازید. این سایت را برای همین ساخته‌ایم.</p></div></div>
-  <ul class="ways">${[['وزن کامل', 'کیسه‌ها همیشه دقیقا ۵۰ کیلو نیستند. بار شما را پیش از ارسال وزن می‌کنیم تا همان وزنی به دستتان برسد که خریده‌اید.'], ['اول بار قدیمی‌تر', 'دان را به ترتیب ورود به انبار می‌فروشیم تا هیچ کیسه‌ای در انبار کهنه نشود.'], ['بسته به اندازه نیاز', 'برای یک پرنده لازم نیست کیسه بخرید و برای یک سالن لازم نیست بسته‌بسته بشمارید. هر دو را داریم.']].map(([t, p]) => `<li><h3>${t}</h3><p>${p}</p></li>`).join('')}</ul>
+  <div class="intro"><h1>درباره پرنده بازا</h1><div><p>پرنده بازا مرکز تخصصی ارزن و دان مرغ است. از پرنده خانگی شما تا مرغداری و پرنده‌فروشی، خوراک خوب و تازه را با خیال راحت از ما بخرید.</p></div></div>
+  <ul class="values">${[['user', 'مشتری‌مداری', 'رضایت شما برای ما از هر فروشی مهم‌تر است.'], ['shield', 'تضمین کیفیت', 'دان تمیز، تازه و سالم به دستتان می‌رسد.'], ['message-circle', 'مشاوره تخصصی', 'کمک می‌کنیم خوراک مناسب پرنده‌تان را پیدا کنید.'], ['truck', 'ارسال سریع', 'سفارش شما را زود آماده و به همه شهرها می‌فرستیم.']].map(([i, t, p]) => `<li>${ic(i)}<h3>${t}</h3><p>${p}</p></li>`).join('')}</ul>
   <div class="head second"><h2>چه می‌فروشیم</h2></div>
   <div class="sells">${[['millet', 'yellow-millet'], ['mix', 'pigeon-mix'], ['feed', 'layer-feed']].map(([k, s]) => `<a href="${href('products', { ...c, sub: k })}"><img src="${shot(c, s, 'bowl')}" alt="" width="900" height="900" loading="lazy"><b>${kinds[k]}</b></a>`).join('')}</div>
   ${askUs(c, 'برای خرید عمده یا مشاوره')}
