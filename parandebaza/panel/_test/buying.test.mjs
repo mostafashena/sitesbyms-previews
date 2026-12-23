@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buyLine, costs, costAfter, margin, standing, netTotal, fixLine, extraPerKg, lastBuy, changedPrice } from '../app/buying-core.js';
 import { unit, gramsOf, replay } from '../app/core.js';
-import { seed } from '../app/seed.js';
+import { homeMade, seed } from '../app/seed.js';
 
 const K = 1000, B = 50 * K;
 const buy = (id, line, more = {}) => ({ id, type: 'in', wh: 'a', supplier: 's', lines: [{ slug: 'x', size: line.size, ...buyLine(line) }], ...more });
@@ -59,9 +59,9 @@ test('margins', () => {
 test('sample products sell above their cost and every purchase bill is sound', () => {
   const { docs, products: all } = seed(Date.parse('2026-12-23T12:00:00Z')), products = all.filter(p => !/^v\d/.test(p.slug)), c = costs(docs), stock = replay(docs);
   for (const p of products) {
-    assert.ok(margin(p.wholesale, c[p.slug].perKg) > 0, p.slug);
-    assert.ok(lastBuy(docs, p.slug));
-    assert.ok(p.loose.perKg > p.wholesale && p.packs.every(k => k.perKg > 0), p.slug);
+    assert.ok(margin(p.wholesale || Math.min(...p.packs.map(k => k.perKg)), c[p.slug].perKg) > 0, p.slug);
+    assert.equal(!lastBuy(docs, p.slug), homeMade(p), p.slug);
+    assert.ok((p.loose.on ? p.loose.perKg > p.wholesale : !p.loose.perKg) && p.packs.every(k => k.perKg > 0), p.slug);
     const here = Object.values(stock).reduce((s, w) => s + (w[p.slug] ? gramsOf(w[p.slug].units, w[p.slug].loose) : 0), 0);
     const road = docs.filter(d => d.type === 'move' && !d.received).flatMap(d => d.lines).filter(l => l.slug === p.slug).reduce((s, l) => s + gramsOf(l.units, l.loose), 0);
     assert.equal(c[p.slug].g, here + road, p.slug);

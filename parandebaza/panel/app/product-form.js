@@ -2,7 +2,7 @@
 import { products, bySlug, kinds, birds, docs, sizesUsed, productUsed, saveProduct, setActive, removeProduct } from './data.js';
 import { problems, nextCode } from './products-core.js';
 import { editNames } from './names.js';
-import { addPhoto, src, isPack } from './images.js';
+import { addPhoto, src, fit } from './images.js';
 import { ic, weight, packName, select, amount, frame, typed, num, fa, esc, dialog, ask, toast, empty, head } from './ui.js';
 
 const COMMON = [500, 1_000, 5_000, 10_000, 25_000, 40_000, 50_000];
@@ -30,7 +30,7 @@ export function productForm(main, slug) {
         <label class="f wide">نام محصول<input data-f="name" value="${esc(p.name)}" autocomplete="off" placeholder="مثلاً گندم درجه ۲"></label>
         <label class="f">کد<input data-f="code" value="${esc(p.code)}" autocomplete="off" dir="ltr"></label>
         <label class="f">برند<input data-f="brand" value="${esc(p.brand)}" autocomplete="off" placeholder="اگر برند دیگری است"></label>
-        <div class="f">دسته<span class="withbtn"><span data-kinds></span><button type="button" class="icon" data-names="kinds" aria-label="افزودن و ویرایش دسته‌ها" title="افزودن و ویرایش دسته‌ها">${ic('plus')}</button></span></div>
+        <div class="f kindof">دسته<span class="withbtn"><span data-kinds></span><button type="button" class="icon" data-names="kinds" aria-label="افزودن و ویرایش دسته‌ها" title="افزودن و ویرایش دسته‌ها">${ic('plus')}</button></span></div>
         <label class="f">حداقل موجودی${amount('data-min', (p.min ?? 0) / 1000, 'کیلو', 'حداقل موجودی به کیلو')}</label><p class="hint minhint">اگر موجودی در دسترس همه انبارها از این کمتر شود، در داشبورد هشدار می‌آید. خالی یعنی بدون هشدار.</p>
         <fieldset class="f all"><legend>مناسب برای</legend><div class="picksome" data-birds></div></fieldset>
         <label class="f all">توضیح<textarea data-f="text" rows="3">${esc(p.text)}</textarea></label></div><p class="msg" data-e="name code min"></p></section>
@@ -58,7 +58,7 @@ export function productForm(main, slug) {
     const list = p.packs.filter(k => k.on && k.site && k.g > 0).sort((a, b) => a.g - b.g);
     if (!list.some(k => k.g === sample)) sample = null;
     const ref = list.find(k => k.g === sample)?.photo ?? p.gallery[0];
-    $('[data-preview]').innerHTML = `<div class="shelf${p.site && p.active ? '' : ' off'}"><div class="stagepic ${p.tone}${isPack(ref) || !ref ? '' : ' fill'}">${src(ref) ? `<img src="${src(ref)}" alt="">` : ic('camera')}</div><b>${esc(p.name) || 'نام محصول'}</b>${list.length ? `<div class="picksome">${list.map(k => `<button type="button" data-sample="${k.g}" aria-pressed="${k.g === sample}">${weight(k.g)}</button>`).join('')}</div>` : ''}</div>`;
+    $('[data-preview]').innerHTML = `<div class="shelf${p.site && p.active ? '' : ' off'}"><div class="stagepic ${p.tone}${fit(ref)}">${src(ref) ? `<img src="${src(ref)}" alt="">` : ic('camera')}</div><b>${esc(p.name) || 'نام محصول'}</b>${list.length ? `<div class="picksome">${list.map(k => `<button type="button" data-sample="${k.g}" aria-pressed="${k.g === sample}">${weight(k.g)}</button>`).join('')}</div>` : ''}</div>`;
   };
   const drawGallery = () => {
     gal.innerHTML = p.gallery.map((r, i) => `<li data-r="${esc(r)}">${frame(r, p.tone)}<em>کاور</em><button type="button" class="grip" data-grip aria-label="جابه‌جایی عکس ${fa(i + 1)}، با کلیدهای چپ و راست">${ic('grip-vertical')}</button><button type="button" class="off" data-drop aria-label="برداشتن عکس ${fa(i + 1)}">${ic('x')}</button></li>`).join('') + `<li class="new"><button type="button" data-upload>${ic('image-plus')}افزودن عکس</button></li>`;

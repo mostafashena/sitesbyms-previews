@@ -5,7 +5,7 @@ import { priceRows, marginText, editPrices } from './prices.js';
 import { startStock } from './stock-forms.js';
 import { onRoad, gramsOf, LOOSE } from './core.js';
 import { transactions, kindOf, searchProducts } from './products-core.js';
-import { src, isPack } from './images.js';
+import { src, fit } from './images.js';
 import { copyProduct } from './product-form.js';
 import { editNames } from './names.js';
 import { startPriceList } from './price-list.js';
@@ -76,7 +76,7 @@ export function productPage(main, slug) {
 
   const stage = () => {
     const ref = p.gallery[seen.photo], box = $('[data-stage]');
-    box.className = `stagepic ${p.tone}${isPack(ref) || !ref ? '' : ' fill'}`;
+    box.className = `stagepic ${p.tone}${fit(ref)}`;
     box.innerHTML = src(ref) ? `<img src="${src(ref)}" alt="${esc(p.name)}">` : `${ic('camera')}<span>هنوز عکسی ندارد</span>`;
     main.querySelectorAll('[data-photo]').forEach((b, i) => b.setAttribute('aria-pressed', i === seen.photo));
   };

@@ -4,14 +4,14 @@ import { num, weight, packName, packCount, latin, readAmount, words } from '../.
 import { BAG_FROM, countOf, isBag } from './core.js';
 import { bySlug, kinds, birds, warehouses, myWhs } from './data.js';
 import { ic } from './icons.js';
-import { src, isPack } from './images.js';
+import { src, fit } from './images.js';
 
 export { ic, num, weight, packName, packCount, readAmount, words, kinds, birds };
 export const root = document.documentElement.dataset.root;
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const fa = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
 /** One photo in its frame; without a photo, a camera sign. */
-export const frame = (ref, cls = '') => `<span class="pic ${cls}${isPack(ref) || !ref ? '' : ' fill'}">${src(ref) ? `<img src="${src(ref, true)}" alt="">` : ic('camera')}</span>`;
+export const frame = (ref, cls = '') => `<span class="pic ${cls}${fit(ref)}">${src(ref) ? `<img src="${src(ref, true)}" alt="">` : ic('camera')}</span>`;
 export const pic = slug => frame(bySlug[slug]?.gallery[0], bySlug[slug]?.tone);
 
 const one = n => num(Math.round(n * 10) / 10);
@@ -150,6 +150,9 @@ export const section = (title, body, act = '', cls = '') => `<section class="car
 
 /** Categories as one row of buttons. `options` are [value, label]; the row scrolls sideways when they do not fit. */
 export const chips = (name, label, options, value) => `<div class="chips" role="radiogroup" aria-label="${label}">${options.map(([v, t]) => `<label><input type="radio" name="${name}" value="${esc(v)}"${v === (value ?? '') ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
+/** Scrolls a row of categories sideways, never the page, until the chosen one is in the middle. */
+const centreChip = chip => { const row = chip?.closest('.chips'), a = row?.getBoundingClientRect(), b = chip?.parentElement.getBoundingClientRect(); if (row) row.scrollBy({ left: b.left + b.width / 2 - a.left - a.width / 2 }); };
+document.addEventListener('change', e => { if (e.target.closest('.chips')) centreChip(e.target); });
 
 /** First cell of every table: a picture if there is one, a name and a small line. */
 export const mainCell = (title, sub = '', href = '', img = '') => { const t = `${img}<span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>`; return href ? `<a class="maincell" href="#/${href}">${t}</a>` : `<span class="maincell">${t}</span>`; };
@@ -178,7 +181,7 @@ export function listPage(main, c) {
     main.querySelector('[data-count]').textContent = all.length ? c.count(all) : '';
     main.querySelector('[data-list]').innerHTML = all.length ? table(c.cols, all.slice(v.page * PER, (v.page + 1) * PER).map(c.row)) + pager(v.page, pages) : empty(c.none ?? 'چیزی پیدا نشد', 'جست‌وجو یا فیلتر را تغییر دهید.');
   };
-  draw();
+  draw(); centreChip(main.querySelector('.chips :checked'));
   main.oninput = e => { if (e.target.matches('[data-q]')) { v.q = e.target.value; v.page = 0; draw(); } };
   main.onchange = e => { if (e.target.name === 'tab') v.tab = e.target.value; else if (e.target.name === 'chip') v[c.chips[0]] = e.target.value; else if (e.target.dataset.select) v[e.target.dataset.select] = e.target.value; else return; v.page = 0; draw(); };
   main.onclick = e => {

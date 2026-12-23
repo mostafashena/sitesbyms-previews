@@ -4,7 +4,7 @@ import { replay } from './core.js';
 import { allHeld, cartLive, pickAll, siteLine, CART_MS } from './orders-core.js';
 import { figures, freeCell, hasDocs, usedSizes, withCodes, shortages } from './products-core.js';
 import { costs } from './buying-core.js';
-import { seed, warehouses } from './seed.js';
+import { seed, madeFrom, warehouses } from './seed.js';
 import { allows, whsOf, sees } from './access-core.js';
 import { dropUnused } from './images.js';
 
@@ -29,11 +29,13 @@ function share() {
 }
 function load() {
   state = box.get(KEY);
-  stock = state?.docs && state.products && replay(state.docs);
+  // Sample data made from other store products is of no use, so it starts afresh.
+  stock = state?.docs && state.products && state.madeFrom === madeFrom && replay(state.docs);
   if (!stock) {
+    const before = [state, ...OLD.map(k => box.get(k))];
     state = seed(); stock = replay(state.docs);
-    // The first versions had invented products, which are gone. Of their data only the users made in the panel are kept.
-    for (const key of OLD) for (const u of box.get(key)?.users ?? []) if (!state.users.some(x => x.id === u.id || x.user === u.user)) state.users.push(u);
+    // Of the data before only the users made in the panel are kept.
+    for (const u of before.flatMap(b => b?.users ?? [])) if (!state.users.some(x => x.id === u.id || x.user === u.user)) state.users.push(u);
     save();
     try { OLD.forEach(k => localStorage.removeItem(k)); } catch { /* private mode */ }
   }
