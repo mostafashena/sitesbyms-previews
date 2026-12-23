@@ -55,9 +55,10 @@ test('sample products sell above their cost and every purchase bill is sound', (
   for (const p of products) {
     assert.ok(margin(p.wholesale, c[p.slug].perKg) > 0, p.slug);
     assert.ok(lastBuy(docs, p.slug));
+    assert.ok(p.loose.perKg > p.wholesale && p.packs.every(k => k.perKg > 0), p.slug);
     const here = Object.values(stock).reduce((s, w) => s + (w[p.slug] ? gramsOf(w[p.slug].units, w[p.slug].loose) : 0), 0);
     const road = docs.filter(d => d.type === 'move' && !d.received).flatMap(d => d.lines).filter(l => l.slug === p.slug).reduce((s, l) => s + gramsOf(l.units, l.loose), 0);
     assert.equal(c[p.slug].g, here + road, p.slug);
   }
-  for (const d of docs.filter(d => d.type === 'in' || d.type === 'out')) assert.ok(netTotal(docs, d) >= 0, d.id);
+  for (const d of docs.filter(d => d.type === 'in' || d.type === 'out')) { assert.ok(netTotal(docs, d) >= 0, d.id); assert.ok(d.lines.every(l => l.total > 0), d.id); }
 });

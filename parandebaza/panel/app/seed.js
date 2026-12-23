@@ -9,12 +9,12 @@ export const warehouses = { main: 'انبار مرکزی', two: 'انبار شم
 const buyers = ['مرغداری مهر', 'پرنده‌فروشی سپهر', 'مرغداری آفتاب', 'فروشگاه دان بهار', 'مرغداری سبزدشت', 'پرنده‌سرای نغمه', 'عمده‌فروشی گندمک', 'مرغداری نیلوفر', 'خریدار حضوری'].map((name, i) => ({ id: `c${i + 1}`, name, phone: '', address: '' }));
 const sellers = ['بازرگانی دشت زر', 'کشاورزی خوشه', 'کارخانه خوراک پارس‌دان', 'تعاونی ارزن‌کاران'].map((name, i) => ({ id: `s${i + 1}`, name, phone: '', address: ['مشهد', 'گرگان', 'تهران', 'اصفهان'][i] }));
 
-/** The store's catalogue in the panel's shape. Every size, loose stock and wholesale has its own price per kilo. */
+/** The store's catalogue in the panel's shape. The store has no loose price, so the sample takes 10% over the bag price. Every size, loose stock and wholesale has its own price per kilo. */
 const starter = () => catalog.map((p, i) => withCodes({
   slug: p.slug, code: String(101 + i), name: p.name, kind: p.kind, birds: [...p.birds], text: p.text, use: p.use, contents: p.contents, tone: p.tone, active: true, site: true,
   gallery: ['sack', 'mac', 'bowl'].map(v => `${p.slug}-${v}`), wholesale: p.perKg.wholesale,
   packs: p.packs.map(k => ({ g: k.g, perKg: k.perKg ?? p.perKg.bag, code: '', photo: `${p.slug}-${k.g >= BAG ? 'sack' : 'pouch'}`, on: true, site: true })),
-  loose: { perKg: p.perKg.loose, code: '', photo: `${p.slug}-mac` } }));
+  loose: { perKg: Math.round(p.perKg.bag * 1.1), code: '', photo: `${p.slug}-mac` } }));
 
 const bagPrice = p => p.packs.find(k => k.g === BAG).perKg;
 const buyPrice = p => Math.round(bagPrice(p) * .84 / 100) * 100;
