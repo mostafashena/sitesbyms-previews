@@ -1,12 +1,12 @@
 // Registering an order: find the customer, find goods by name, code or weight, and watch the invoice build up beside them.
 // Goods handed over now leave the stock at once; goods sent later wait as an order.
-import { bySlug, docs, warehouses, whIds, myWhs, freeNow, record, addOrder, personById, costsNow, can } from './data.js';
+import { bySlug, docs, warehouses, whIds, myWhs, freeNow, record, addOrder, orderById, docById, personById, costsNow, can } from './data.js';
 import { cellGrams, cost, LOOSE, BAG_FROM } from './core.js';
 import { pickAll, orderedGrams } from './orders-core.js';
 import { popular } from './products-core.js';
 import { margin } from './buying-core.js';
 import { sellPrice } from './seed.js';
-import { personCard, personProblem, keepPerson, walkIn, WALK_IN } from './people.js';
+import { personCard, personProblem, keepPerson, againNote, walkIn, WALK_IN } from './people.js';
 import { goodsPicker } from './goods.js';
 import { ic, seg, whSelect, amount, typed, typedInt, kilo, weight, money, num, fa, contents, packName, esc, toast, head, field } from './ui.js';
 
@@ -16,9 +16,11 @@ const done = { now: 'ثبت و خروج کالا', queue: 'ثبت سفارش', w
 const fresh = () => ({ wh: myWhs()[0], person: null, source: 'shop', end: 'now', lines: [], freight: 0, off: 0, note: '' });
 let f = null; // kept while the panel is open, so leaving the page does not lose the order
 export const dropSale = () => { f = null; };
+/** The goods of an old sale at today's prices. */
+const linesOf = d => d.lines.filter(l => bySlug[l.slug]?.active).map(l => ({ slug: l.slug, size: l.size, qty: l.size ? l.n : l.g / 1000, price: 0, own: false }));
 export function copySale(d) {
   f = { ...fresh(), wh: myWhs().includes(d.wh) ? d.wh : myWhs()[0], person: d.customer === WALK_IN ? walkIn(d.party, d.phone) : d.customer ? { ...personById('customers', d.customer) } : null, source: d.source === 'shop' ? 'shop' : 'phone', end: d.source === 'shop' ? 'now' : 'queue', freight: d.freight ?? 0, off: d.off ?? 0,
-    lines: d.lines.filter(l => bySlug[l.slug]?.active).map(l => ({ slug: l.slug, size: l.size, qty: l.size ? l.n : l.g / 1000, price: 0, own: false })) };
+    lines: linesOf(d) };
 }
 const real = l => l.size ? { slug: l.slug, size: l.size, n: l.qty } : { slug: l.slug, size: LOOSE, g: Math.round(l.qty * 1000) };
 const fine = l => l.qty > 0 && (!l.size || Number.isInteger(l.qty));
@@ -29,7 +31,7 @@ export function saleForm(main) {
   const avg = can('cost') ? costsNow() : {}, costOf = slug => avg[slug]?.perKg ?? 0, floor = costsNow();
   main.className = 'desk-page';
   main.innerHTML = `<form class="entry" novalidate>${head({ back: ['out', 'خروج کالا'], title: 'ثبت سفارش' })}<div class="desk">
-    <section class="card who-card"><div class="cardhead"><h2>مشتری</h2></div><div data-person></div></section>
+    <section class="card who-card"><div class="cardhead"><h2>مشتری</h2></div><div data-person></div><div data-again-box></div></section>
     <section class="card pick-card"><div class="cardhead"><h2>کالا</h2><label class="inline">خروج از${whSelect('data-wh', f.wh)}</label></div><div data-find></div></section>
     <aside class="card order"><div class="cardhead"><h2>سفارش</h2><span data-count></span></div><p class="blank" data-blank>${ic('shopping-cart')}کالا را از فهرست انتخاب کنید تا اینجا اضافه شود.</p><ul data-lines></ul>
       <div class="ways">${seg('source', { shop: 'حضوری', phone: 'تلفنی' }, f.source)}${seg('end', ends, f.end)}<p class="hint" data-about></p></div>
@@ -46,11 +48,12 @@ export function saleForm(main) {
     const goods = lines.reduce((s, l) => s + l.total, 0);
     return { lines, goods, grams: lines.reduce((s, l) => s + l.g, 0), total: goods + (f.freight || 0) - (f.off || 0) };
   };
+  const offer = () => againNote($('[data-again-box]'), 'customers', f.person, !f.lines.length);
   const drawLines = () => {
     ul.innerHTML = f.lines.map((l, i) => { const p = bySlug[l.slug], tag = l.size ? packName(l.size) : 'فله و وزنی'; return `<li data-i="${i}"><div class="title"><b>${esc(p.name)}</b><button type="button" class="icon" data-del aria-label="حذف ${esc(p.name)}">${ic('x')}</button></div>
       <div class="line"><span class="step"><button type="button" data-by="1" aria-label="یکی بیشتر">${ic('plus')}</button>${amount('data-qty', l.qty, l.size ? '' : 'کیلو', `تعداد ${tag}`)}<button type="button" data-by="-1" aria-label="یکی کمتر">${ic('minus')}</button></span><small>${tag}</small><output data-sum></output></div>
       <div class="line"><label>هر کیلو${amount('data-price', l.price, 'تومان', 'قیمت هر کیلو')}</label><small data-each></small></div><p class="msg" data-plan></p></li>`; }).join('');
-    $('[data-blank]').hidden = !!f.lines.length; ul.hidden = !f.lines.length; sync();
+    $('[data-blank]').hidden = !!f.lines.length; ul.hidden = !f.lines.length; offer(); sync();
   };
   const sync = () => {
     const w = work();
@@ -82,13 +85,14 @@ export function saleForm(main) {
       // With a mouse and keyboard the count comes next, and Enter there goes back to the search box.
       if (matchMedia('(min-width:1021px)').matches) ul.children[i].querySelector('[data-qty]').focus(); else toast(`${bySlug[slug].name} اضافه شد`);
     } });
-  personCard($('[data-person]'), 'customers', f, { quick: [WALK_IN], onChange: () => { clear(); picker.draw(); } });
+  personCard($('[data-person]'), 'customers', f, { quick: [WALK_IN], onChange: () => { clear(); offer(); picker.draw(); } });
   drawLines();
   if (matchMedia('(min-width:1021px)').matches) picker.focus();
 
   const lineOf = el => f.lines[el.closest('[data-i]')?.dataset.i];
   main.onclick = e => {
     const l = lineOf(e.target), by = e.target.closest('[data-by]');
+    const again = e.target.closest('[data-again]'); if (again) { f.lines = linesOf(orderById(again.dataset.again) ?? docById(again.dataset.again)); clear(); drawLines(); return; }
     if (e.target.closest('[data-dock]')) $('.order').scrollIntoView({ behavior: 'smooth' });
     if (l && e.target.closest('[data-del]')) { f.lines.splice(f.lines.indexOf(l), 1); clear(); drawLines(); }
     if (l && by) { l.qty = Math.max(l.size ? 1 : 0, (l.qty || 0) + Number(by.dataset.by)); by.closest('.step').querySelector('input').value = l.qty ? num(l.qty) : ''; clear(); sync(); }

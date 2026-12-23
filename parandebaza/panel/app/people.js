@@ -79,6 +79,18 @@ export function keepPerson(side, { keep, ...p }) {
   return { ...full, name: full.name || personById(side, WALK_IN).name };
 }
 
+/** The last purchase from a supplier, or the last order of a customer, that the user may see. */
+export function lastDeal(side, id) {
+  if (!id || id === WALK_IN) return null;
+  const open = side === 'customers' ? orders().filter(o => o.customer === id && o.status !== 'cancelled' && mine(o)) : [];
+  return [...open, ...dealsOf(side, id)].sort((a, b) => b.at - a.at)[0] ?? null;
+}
+/** The offer to fill an empty form with the last deal of the chosen person. */
+export function againNote(el, side, person, empty) {
+  const d = empty && lastDeal(side, person?.id), names = d ? d.lines.map(l => bySlug[l.slug]).filter(p => p?.active).map(p => esc(p.name)) : [];
+  el.innerHTML = names.length ? `<button type="button" class="notice again" data-again="${d.id}">${ic('repeat')}<span><b>${side === 'customers' ? 'تکرار آخرین سفارش' : 'تکرار آخرین ورود'}</b><small>${ago(d.at)}: ${names.slice(0, 3).join('، ')}${names.length > 3 ? ` و ${fa(names.length - 3)} کالای دیگر` : ''}، ${kilo(docGrams(d))}</small></span>${ic('chevron-left')}</button>` : '';
+}
+
 const views = { suppliers: {}, customers: {} };
 export function personList(main, side) {
   const t = words[side], money = priced(side);
@@ -96,10 +108,10 @@ export function personPage(main, arg) {
   if (!s) { main.innerHTML = empty('پیدا نشد'); return; }
   const list = dealsOf(side, id), open = side === 'customers' ? orders().filter(o => o.customer === id && o.status !== 'cancelled' && mine(o)) : [], money = priced(side);
   const last = [...new Set(list.flatMap(d => d.lines.map(l => l.slug)))].map(x => { const d = list.find(y => y.lines.some(l => l.slug === x)); return { d, l: d.lines.find(y => y.slug === x) }; });
-  const all = [...open, ...list];
-  main.innerHTML = `${head({ back: [side, t.all], title: esc(s.name), sub: [phone(s), esc(s.address)].filter(Boolean).join('، ') || 'تلفن ثبت نشده', acts: can(t.perm) ? `<button type="button" class="btn soft" data-edit>${ic('pencil')}ویرایش</button>` : '' })}
+  const all = [...open, ...list], last0 = lastDeal(side, id);
+  main.innerHTML = `${head({ back: [side, t.all], title: esc(s.name), sub: [phone(s), esc(s.address)].filter(Boolean).join('، ') || 'تلفن ثبت نشده', acts: can(t.perm) ? `<button type="button" class="btn soft" data-edit>${ic('pencil')}ویرایش</button>${last0 ? `<button type="button" class="btn green" data-repeat>${ic('repeat')}${side === 'customers' ? 'تکرار آخرین سفارش' : 'تکرار آخرین ورود'}</button>` : ''}` : '' })}
     ${stats([[t.deal, [num(list.length), 'فاکتور']], ['وزن', bigWeight(list.reduce((x, d) => x + docGrams(d), 0))], ...(money ? [['مبلغ', bigMoney(list.reduce((x, d) => x + netTotal(docs(), d), 0))]] : [])])}
     ${section('فاکتورها', all.length ? table(docCols(t.type), all.slice(0, 30).map(d => docRow(t.type, d))) : empty(`هنوز ${t.deal}ی ثبت نشده`))}
     ${money && last.length ? section(t.last, table([['محصول'], ['تاریخ'], ['وزن', 'n'], ['هر کیلو (تومان)', 'sum']], last.slice(0, 30).map(({ d, l }) => ({ go: d.id, cells: [mainCell(esc(bySlug[l.slug]?.name), fa(esc(bySlug[l.slug]?.code)), `products/${l.slug}`, pic(l.slug)), ago(d.at), kilo(l.g), num(Math.round(l.perKg))] })))) : ''}`;
-  main.onclick = async e => { if (e.target.closest('[data-edit]')) { if (await personForm(side, s)) { toast('تغییرها ذخیره شد'); personPage(main, arg); } } else openRow(e); };
+  main.onclick = async e => { if (e.target.closest('[data-edit]')) { if (await personForm(side, s)) { toast('تغییرها ذخیره شد'); personPage(main, arg); } } else if (e.target.closest('[data-repeat]')) dispatchEvent(new CustomEvent('pb:repeat', { detail: last0 })); else openRow(e); };
 }

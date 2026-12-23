@@ -2,7 +2,7 @@
 // which must own the products, the documents, the numbering, the stock check and the sign-in.
 import { replay } from './core.js';
 import { allHeld, cartLive, pickAll, CART_MS } from './orders-core.js';
-import { figures, freeCell, hasDocs, usedSizes, withCodes } from './products-core.js';
+import { figures, freeCell, hasDocs, usedSizes, withCodes, shortages } from './products-core.js';
 import { costs } from './buying-core.js';
 import { seed, warehouses } from './seed.js';
 import { allows, whsOf, sees } from './access-core.js';
@@ -31,6 +31,8 @@ function load() {
   state = box.get(KEY);
   stock = state?.docs && state.products && replay(state.docs);
   if (!stock) { state = seed(); stock = replay(state.docs); save(); }
+  // A state saved before products had a minimum stock gets the sample ones.
+  if (!state.mins) { const min = Object.fromEntries(seed().products.map(p => [p.slug, p.min])); for (const p of state.products) p.min ??= min[p.slug]; state.mins = true; save(); }
   share();
 }
 const save = () => box.set(KEY, state);
@@ -104,6 +106,11 @@ export function setPrices(prices) {
   state.products = state.products.map(p => { const x = prices[p.slug]; return !x ? p : { ...p, wholesale: x.wholesale ?? p.wholesale, loose: { ...p.loose, perKg: x.loose ?? p.loose.perKg }, packs: p.packs.map(k => ({ ...k, perKg: x[k.g] ?? k.perKg })) }; });
   save(); share();
 }
+
+/** Minimum stock in grams for each of these products; 0 turns the warning off. */
+export function setMins(slugs, g) { state.products = state.products.map(p => slugs.includes(p.slug) ? { ...p, min: g } : p); save(); share(); }
+/** Counts all warehouses, whoever is signed in: goods in another warehouse are not a shortage. */
+export const shortNow = () => shortages(products, slug => figuresOf(slug).total.free);
 
 /* buying */
 export const costsNow = () => costs(state.docs);

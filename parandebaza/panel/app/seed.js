@@ -138,6 +138,8 @@ export function seed(now = Date.now()) {
   const more = varieties(products);
   docs.unshift(...Object.keys(warehouses).map((wh, w) => ({ id: `open-${++last.open}`, no: last.open, type: 'open', wh, at: docs[0].at, lines: more.filter((_, i) => i % 9 && (i + w) % 3).map((p, i) => ({ slug: p.slug, cost: buyPrice(p) + 700, loose: (i % 5) * 9000, units: [unit(BAG, BAG, 2 + (i * 5) % 14), ...smallPacks(p).map((k, j) => unit(k.g, k.g, 10 + (i * 3 + j * 11) % 50))] })) })));
   products.push(...more);
+  // Minimum stock of some products, so the shortage warning has something to show.
+  products.forEach((p, i) => { if (i < 10) p.min = i ? 5_000_000 : 15_000_000; else if (i % 40 === 12) p.min = 500_000; });
   for (const d of [...docs, ...orders]) d.by = d.source === 'site' ? 'سایت' : BY[d.type] ?? 'انباردار نمونه';
   return { ...lists(), users: sampleUsers(), docs, last, products, orders, carts, suppliers: sellers.map(x => ({ ...x })), customers: buyers.map(x => ({ ...x })), drafts: [] };
 }

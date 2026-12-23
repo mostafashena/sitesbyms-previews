@@ -28,7 +28,7 @@ export function docPage(main, id) {
   const sideName = sale || d.dir === 'in' ? 'مشتری' : 'تأمین‌کننده', party = d.customer ? `<a href="#/customers/${d.customer}">${esc(d.party)}</a>` : d.supplier ? `<a href="#/suppliers/${d.supplier}">${esc(d.party)}</a>` : esc(d.party);
   const btn = (attr, icon, text, cls = 'soft') => `<button type="button" class="btn ${cls}" ${attr}>${ic(icon)}${text}</button>`, link = (to, icon, text, cls = 'soft') => `<a class="btn ${cls}" href="#/${to}">${ic(icon)}${text}</a>`;
   const acts = [
-    perm && can(perm) && (sale || priced) ? btn('data-copy', 'copy', 'ثبت مشابه') : '', btn('data-print', 'printer', 'چاپ'),
+    perm && can(perm) && (sale || priced) ? btn('data-copy', 'repeat', sale ? 'تکرار سفارش' : 'تکرار ورود') : '', btn('data-print', 'printer', 'چاپ'),
     o && ['wait', 'queue'].includes(o.status) && can('out') ? btn('data-cancel', 'ban', 'لغو سفارش', 'soft bad') : '',
     trade && !o && can(perm) && priced ? (buy ? link(`fix/${id}`, 'pencil', 'اصلاح') : '') + link(`back/${id}`, 'undo-2', 'مرجوعی') : '',
     o?.status === 'wait' && can('out') ? btn('data-firm', 'check', 'مشتری قطعی کرد', 'green') : '', o?.status === 'queue' && can('send') ? link(`prepare/${id}`, 'package-open', 'آماده‌سازی و ارسال', 'green') : '',

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buyLine, costs, costAfter, margin, standing, netTotal, fixLine, extraPerKg, lastBuy } from '../app/buying-core.js';
+import { buyLine, costs, costAfter, margin, standing, netTotal, fixLine, extraPerKg, lastBuy, changedPrice } from '../app/buying-core.js';
 import { unit, gramsOf, replay } from '../app/core.js';
 import { seed } from '../app/seed.js';
 
@@ -61,4 +61,11 @@ test('sample products sell above their cost and every purchase bill is sound', (
     assert.equal(c[p.slug].g, here + road, p.slug);
   }
   for (const d of docs.filter(d => d.type === 'in' || d.type === 'out')) { assert.ok(netTotal(docs, d) >= 0, d.id); assert.ok(d.lines.every(l => l.total > 0), d.id); }
+});
+
+test('a price changes by percent or by toman per kilo, and is rounded', () => {
+  assert.equal(changedPrice(20_000, { g: 0, by: 5, unit: 'pct', round: 100 }), 21_000);
+  assert.equal(changedPrice(6_120, { g: 200, by: 5, unit: 'pct', round: 100 }), 6_400);
+  assert.equal(changedPrice(6_000, { g: 200, by: 1_000, unit: 'toman', round: 1 }), 6_200);
+  assert.equal(changedPrice(20_000, { g: 0, by: -10, unit: 'pct', round: 1 }), 18_000);
 });

@@ -3,7 +3,7 @@ import { products, bySlug, kinds, birds, docs, sizesUsed, productUsed, saveProdu
 import { problems, nextCode } from './products-core.js';
 import { editNames } from './names.js';
 import { addPhoto, src, isPack } from './images.js';
-import { ic, weight, packName, select, frame, typed, num, fa, esc, dialog, ask, toast, empty, head } from './ui.js';
+import { ic, weight, packName, select, amount, frame, typed, num, fa, esc, dialog, ask, toast, empty, head } from './ui.js';
 
 const COMMON = [200, 500, 1_000, 5_000, 25_000, 50_000];
 let draft = null; // { key, p }: kept while the panel is open, so leaving the page does not lose the entry
@@ -26,12 +26,13 @@ export function productForm(main, slug) {
 
   main.innerHTML = `<form class="entry product" novalidate>${head({ back: old ? [`products/${slug}`, esc(old.name)] : ['products', 'محصولات'], title: old ? 'ویرایش محصول' : 'محصول تازه' })}
     <div class="cols"><div>
-      <section class="card" data-s="name code"><h2>مشخصات</h2><div class="fields spec">
+      <section class="card" data-s="name code min"><h2>مشخصات</h2><div class="fields spec">
         <label class="f wide">نام محصول<input data-f="name" value="${esc(p.name)}" autocomplete="off" placeholder="مثلاً ارزن سفید ایرانی، درجه ۱"></label>
         <label class="f">کد<input data-f="code" value="${esc(p.code)}" autocomplete="off" dir="ltr"></label>
         <div class="f">دسته<span class="withbtn"><span data-kinds></span><button type="button" class="icon" data-names="kinds" aria-label="افزودن و ویرایش دسته‌ها" title="افزودن و ویرایش دسته‌ها">${ic('plus')}</button></span></div>
+        <label class="f">حداقل موجودی${amount('data-min', (p.min ?? 0) / 1000, 'کیلو', 'حداقل موجودی به کیلو')}</label><p class="hint minhint">اگر موجودی در دسترس همه انبارها از این کمتر شود، در داشبورد هشدار می‌آید. خالی یعنی بدون هشدار.</p>
         <fieldset class="f all"><legend>مناسب کدام پرنده</legend><div class="picksome" data-birds></div></fieldset>
-        <label class="f all">توضیح<textarea data-f="text" rows="3">${esc(p.text)}</textarea></label></div><p class="msg" data-e="name code"></p></section>
+        <label class="f all">توضیح<textarea data-f="text" rows="3">${esc(p.text)}</textarea></label></div><p class="msg" data-e="name code min"></p></section>
       <section class="card"><h2>عکس‌ها</h2><p class="hint">عکس اول، کاور محصول است. برای تغییر ترتیب، عکس را بکشید.</p>
         <ul class="gallery" data-gallery></ul><input type="file" accept="image/*" multiple hidden data-file><p class="msg" data-e="gallery"></p></section>
       <section class="card"><h2>بسته‌بندی‌ها</h2><p class="hint">هر بسته‌بندی کد، عکس و موجودی خودش را دارد.</p>
@@ -128,6 +129,7 @@ export function productForm(main, slug) {
     const el = e.target, k = packAt(el); clear();
     if (el.dataset.f) { p[el.dataset.f] = el.value; if (el.dataset.f === 'name') drawPreview(); }
     else if (el.matches('[data-w]')) { k.unit ??= el.closest('li').querySelector('[data-u]').value; const w = typed(el); k.g = Number.isNaN(w) ? NaN : Math.round(w * (k.unit === 'kg' ? 1000 : 1)); k.fresh = true; drawPreview(); }
+    else if (el.matches('[data-min]')) p.min = Math.round(typed(el) * 1000);
     else if (el.matches('[data-c]')) k.code = el.value.trim();
   };
   main.onchange = e => {
@@ -160,7 +162,7 @@ export function productForm(main, slug) {
     if (bad.length) {
       for (const [field, text] of bad) { const m = [...main.querySelectorAll('[data-e]')].find(x => x.dataset.e.split(' ').includes(field)); if (!m.textContent) m.textContent = text; }
       $('[data-msg]').textContent = 'محصول ذخیره نشد. بخش‌های قرمز را درست کنید.';
-      const f = bad[0][0], el = f === 'gallery' ? gal.querySelector('[data-upload]') : f === 'packs' ? packs.querySelector('input') : $(`[data-f="${f}"]`);
+      const f = bad[0][0], el = f === 'gallery' ? gal.querySelector('[data-upload]') : f === 'packs' ? packs.querySelector('input') : $(f === 'min' ? '[data-min]' : `[data-f="${f}"]`);
       el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' }); return;
     }
     const clean = saveProduct({ ...p, name: p.name.trim(), code: p.code.trim(), text: p.text.trim(), use: p.birds.map(b => birds[b]).join('، '), packs: p.packs.map(({ unit, fresh, ...k }) => k) });

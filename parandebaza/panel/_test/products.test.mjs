@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { problems, withCodes, nextCode, figures, freeCell, transactions, kindOf } from '../app/products-core.js';
+import { problems, withCodes, nextCode, figures, freeCell, transactions, kindOf, shortages } from '../app/products-core.js';
 import { replay, unit, cellGrams, cellOf } from '../app/core.js';
 import { allHeld } from '../app/orders-core.js';
 import { seed, warehouses } from '../app/seed.js';
@@ -66,4 +66,10 @@ test('sample products are sound and their transactions add up to the stock', () 
     }
     assert.deepEqual([...kinds].sort(), ['back', 'fix', 'in', 'move', 'out']);
   }
+});
+
+test('a shortage is an active product under its minimum, emptiest first', () => {
+  const list = [make({ slug: 'a', min: 100 }), make({ slug: 'b', min: 100 }), make({ slug: 'c' }), make({ slug: 'd', min: 100, active: false })], free = { a: 60, b: 10, c: 0, d: 0 };
+  assert.deepEqual(shortages(list, s => free[s]).map(x => x.p.slug), ['b', 'a']);
+  assert.ok(fields(make({ min: NaN }), [], []).includes('min'));
 });

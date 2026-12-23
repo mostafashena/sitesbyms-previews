@@ -1,5 +1,5 @@
 // Product list and one product: photos, sizes, three stock figures, prices and transactions.
-import { products, bySlug, kinds, birds, warehouses, myWhs, whIds, docs, figuresOf, costsNow, can } from './data.js';
+import { products, bySlug, kinds, birds, warehouses, myWhs, whIds, docs, figuresOf, costsNow, shortNow, can } from './data.js';
 import { lastBuy } from './buying-core.js';
 import { priceRows, marginText, editPrices } from './prices.js';
 import { startStock } from './stock-forms.js';
@@ -8,6 +8,8 @@ import { transactions, kindOf, searchProducts } from './products-core.js';
 import { src, isPack } from './images.js';
 import { copyProduct } from './product-form.js';
 import { editNames } from './names.js';
+import { startBulk, editMins, lastBulk } from './bulk.js';
+import { startEntry } from './entry-form.js';
 import { ic, seg, select, kilo, weight, num, fa, pic, frame, packName, bigWeight, contents, empty, pager, reasons, ago, time, esc, head, section, table, mainCell, stats, listPage, openRow } from './ui.js';
 
 const code = c => `<bdi class="code">${fa(esc(c))}</bdi>`;
@@ -19,16 +21,35 @@ export const birdFilter = () => ['bird', 'پرنده', [['', 'همه پرنده�
 export const productCell = p => mainCell(esc(p.name), `${code(p.code)}، ${esc(kinds[p.kind])}`, `products/${p.slug}`, pic(p.slug));
 
 const view = {};
+let picked = null; // the slugs chosen for a change of many products, or null when nothing is being chosen
+export const dropPicked = () => { picked = null; };
 export function productList(main) {
-  listPage(main, {
+  if (!can('products')) picked = null;
+  const undo = can('products') && lastBulk();
+  const items = v => searchProducts(products.filter(p => (!v.kind || p.kind === v.kind) && (!v.bird || p.birds.includes(v.bird)) && (!v.show || v.show === (!p.active ? 'off' : p.site ? 'site' : 'hide'))), v.q, kinds, birds).map(x => x.p);
+  const bar = () => { const b = main.querySelector('[data-bar]'); if (!b) return; b.querySelector('b').textContent = picked.size ? `${num(picked.size)} محصول` : 'محصول‌ها را انتخاب کنید'; b.querySelectorAll('[data-do]').forEach(x => { x.disabled = !picked.size; }); };
+  const draw = listPage(main, {
+    top: undo ? `<div class="notice">${ic('check')}قیمت ${num(undo.count)} محصول عوض شد.<button type="button" class="link" data-undo>${ic('undo-2')}برگرداندن قیمت‌های قبلی</button></div>` : '',
     view, title: 'محصولات', hint: 'نام، کد، وزن یا پرنده', cols: [['محصول'], ['بسته‌بندی', 'wide'], ...threeCols, ['وضعیت', 'state']],
-    acts: can('products') ? `<button type="button" class="btn soft" data-names="kinds">${ic('tag')}دسته‌ها</button><button type="button" class="btn soft" data-names="birds">${ic('pencil')}پرنده‌ها</button><a class="btn green" href="#/products/new">${ic('plus')}محصول تازه</a>` : '',
+    acts: can('products') ? `<button type="button" class="btn soft" data-names="kinds">${ic('tag')}دسته‌ها</button><button type="button" class="btn soft" data-names="birds">${ic('pencil')}پرنده‌ها</button><button type="button" class="btn soft" data-many aria-pressed="${!!picked}">${ic('list-checks')}انتخاب گروهی</button><a class="btn green" href="#/products/new">${ic('plus')}محصول تازه</a>` : '',
     selects: [kindFilter(), birdFilter(), ['show', 'وضعیت', [['', 'همه وضعیت‌ها'], ['site', 'در سایت'], ['hide', 'پنهان از سایت'], ['off', 'غیرفعال']]]],
-    items: v => searchProducts(products.filter(p => (!v.kind || p.kind === v.kind) && (!v.bird || p.birds.includes(v.bird)) && (!v.show || v.show === (!p.active ? 'off' : p.site ? 'site' : 'hide'))), v.q, kinds, birds).map(x => x.p),
+    items,
     count: all => `${num(all.length)} محصول`,
-    row: p => { const f = figuresOf(p.slug, myWhs()).total; return { go: `products/${p.slug}`, cells: [productCell(p), p.packs.filter(k => k.on).map(k => weight(k.g)).join('، '), ...Object.keys(stocks).map(k => kilo(f[k])), status(p)] }; },
-    click: e => { const b = e.target.closest('[data-names]'); if (!b) return false; editNames(b.dataset.names).then(ok => { if (ok) productList(main); }); return true; },
+    row: p => { const f = figuresOf(p.slug, myWhs()).total; return { go: picked ? '' : `products/${p.slug}`, cells: [picked ? `<label class="pickrow"><input type="checkbox" data-pick="${p.slug}"${picked.has(p.slug) ? ' checked' : ''} aria-label="انتخاب ${esc(p.name)}">${mainCell(esc(p.name), `${code(p.code)}، ${esc(kinds[p.kind])}`, '', pic(p.slug))}</label>` : productCell(p), p.packs.filter(k => k.on).map(k => weight(k.g)).join('، '), ...Object.keys(stocks).map(k => kilo(f[k])), status(p)] }; },
+    click: e => {
+      const hit = x => e.target.closest(x), names = hit('[data-names]'), todo = hit('[data-do]')?.dataset.do, box = picked && hit('tr')?.querySelector('[data-pick]');
+      if (names) editNames(names.dataset.names).then(ok => { if (ok) productList(main); });
+      else if (hit('[data-undo]')) { undo.back(); productList(main); }
+      else if (hit('[data-many]') || hit('[data-stop]')) { picked = picked ? null : new Set(); productList(main); }
+      else if (hit('[data-all]')) { const all = items(view).map(p => p.slug), full = all.every(x => picked.has(x)); for (const x of all) if (full) picked.delete(x); else picked.add(x); draw(); bar(); }
+      else if (todo === 'price') { startBulk(picked); location.hash = '#/products/prices'; }
+      else if (todo === 'min') editMins([...picked]).then(ok => { if (ok) { picked = null; productList(main); } });
+      else if (box) { if (!hit('.pickrow')) box.checked = !box.checked; else if (e.target !== box) return true; if (box.checked) picked.add(box.dataset.pick); else picked.delete(box.dataset.pick); bar(); }
+      else return false;
+      return true;
+    },
   });
+  if (picked) { main.insertAdjacentHTML('beforeend', `<div class="manybar" data-bar><b></b><button type="button" class="link" data-all>${ic('list-checks')}انتخاب همه این فهرست</button><span><button type="button" class="btn yellow" data-do="price">${ic('percent')}تغییر قیمت</button><button type="button" class="btn soft" data-do="min">${ic('bell')}حداقل موجودی</button></span><button type="button" class="icon" data-stop aria-label="پایان انتخاب">${ic('x')}</button></div>`); bar(); }
 }
 
 const names = { in: 'ورود', out: 'خروج', fix: 'اصلاح', back: 'مرجوعی', move: 'جابه‌جایی' };
@@ -62,7 +83,8 @@ export function productPage(main, slug) {
   const draw = () => {
     const { rows, total } = figuresOf(slug, seen.wh ? [seen.wh] : mine);
     const road = onRoad(docs()).filter(d => !seen.wh || d.to === seen.wh).map(d => [d, d.lines.filter(l => l.slug === slug).reduce((s, l) => s + gramsOf(l.units, l.loose), 0)]).filter(x => x[1]);
-    $('[data-three]').innerHTML = stats(Object.entries(stocks).map(([k, [t, s]]) => [t, bigWeight(total[k]), s, k])) + road.map(([d, g]) => `<a class="notice" href="#/${d.id}">${ic('truck')}${kilo(g)} در راه ${warehouses[d.to]}، منتظر تأیید رسید${ic('chevron-left')}</a>`).join('');
+    const low = shortNow().find(x => x.p.slug === slug);
+    $('[data-three]').innerHTML = (low ? `<button type="button" class="notice" data-low>${ic('triangle-alert')}موجودی در دسترس ${kilo(low.free)} است و از حداقل ${kilo(low.min)} کمتر شده.${can('in') ? `<span class="link">ثبت ورود</span>` : ''}</button>` : '') + stats(Object.entries(stocks).map(([k, [t, s]]) => [t, bigWeight(total[k]), s, k])) + road.map(([d, g]) => `<a class="notice" href="#/${d.id}">${ic('truck')}${kilo(g)} در راه ${warehouses[d.to]}، منتظر تأیید رسید${ic('chevron-left')}</a>`).join('');
     const cell = (x, size) => !x?.g ? '۰' : size ? `${num(x.n)} عدد<small>${kilo(x.g)}</small>` : kilo(x.g);
     const line = (k, size) => { const r = rows.get(size); return { off: size && !k.on, cells: [mainCell(size ? packName(size) : 'فله', code(k.code), '', frame(k.photo, p.tone)), ...Object.keys(stocks).map(f => cell(r?.[f], size)), !size ? '<em class="chip">حضوری و تلفنی</em>' : !k.on ? '<em class="chip bad">غیرفعال</em>' : k.site ? '<em class="chip cash">در سایت</em>' : '<em class="chip">پنهان از سایت</em>'] }; };
     $('[data-packs]').innerHTML = table([['بسته‌بندی'], ...threeCols, ['فروش', 'state']], [...[...p.packs].sort((a, b) => b.g - a.g).map(k => line(k, k.g)), line(p.loose, LOOSE)]);
@@ -82,6 +104,7 @@ export function productPage(main, slug) {
     if (b) { seen.page = Number(b.dataset.page); draw(); }
     else if (f) { seen.photo = Number(f.dataset.photo); stage(); }
     else if (s) { startStock(s.dataset.start, slug, seen.wh); location.hash = s.dataset.start === 'move' ? '#/moves/new' : '#/fixes/new'; }
+    else if (e.target.closest('[data-low]')) { if (can('in')) { startEntry([slug]); location.hash = '#/in/new'; } }
     else if (e.target.closest('[data-prices]')) { if (await editPrices(slug, costsNow()[slug]?.perKg)) productPage(main, slug); }
     else if (e.target.closest('[data-copy]')) { copyProduct(p); location.hash = '#/products/new'; }
     else openRow(e);

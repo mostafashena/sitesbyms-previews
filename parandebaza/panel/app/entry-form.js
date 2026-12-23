@@ -1,10 +1,10 @@
 // Entry of goods. It is a draft until it is confirmed; confirming adds the stock, moves the cost price and sets the selling prices.
 // A user who may not see purchase prices records the goods and leaves the draft for someone who may.
-import { bySlug, docs, record, personById, draftById, saveDraft, dropDraftDoc, setPrices, costsNow, can, myWhs } from './data.js';
+import { bySlug, docs, record, personById, draftById, docById, saveDraft, dropDraftDoc, setPrices, costsNow, can, myWhs } from './data.js';
 import { BAG_FROM } from './core.js';
 import { buyLine, costAfter, lastBuy } from './buying-core.js';
 import { priceFields, syncPrices, readPrice, pricesOk } from './prices.js';
-import { personCard, personProblem, keepPerson } from './people.js';
+import { personCard, personProblem, keepPerson, againNote } from './people.js';
 import { goodsPicker, packsOn } from './goods.js';
 import { ic, select, amount, typed, typedInt, dateField, dayStart, DAY, kilo, money, num, fa, pic, packName, esc, toast, ask, empty, ago, section, field, result, goodRow, goodsCard, formPage } from './ui.js';
 
@@ -12,9 +12,16 @@ let open = null; // { key, f }: the form being filled, kept while the panel is o
 export const dropEntry = () => { open = null; };
 const fresh = () => ({ type: 'in', wh: myWhs()[0], day: dayStart(Date.now()), person: null, theirNo: '', freight: 0, unload: 0, note: '', lines: [], prices: {} });
 
+/** The goods of an old purchase. Prices are typed anew, and light bags of the old load say nothing about the new one. */
+const linesOf = d => d.lines.filter(l => bySlug[l.slug]?.active).map(l => ({ slug: l.slug, size: l.size, n: l.size ? l.n : 0, g: l.size ? 0 : l.g, per: l.per ?? 'kg', price: 0, odd: [] }));
+/** Starts an entry for products that run low; the supplier is filled in when all of them last came from the same one. */
+export function startEntry(slugs) {
+  const from = [...new Set(slugs.map(s => lastBuy(docs(), s)?.d.supplier))], one = from.length === 1 && from[0] && personById('suppliers', from[0]);
+  open = { key: 'new', f: { ...fresh(), person: one ? { ...one } : null, lines: slugs.map(slug => ({ slug, size: packsOn(bySlug[slug])[0], n: 0, g: 0, per: 'kg', price: 0, odd: [] })) } };
+}
 /** Starts a new entry from an old purchase: same supplier and goods. Prices are always typed anew. */
 export function copyEntry(d) {
-  open = { key: 'new', f: { ...fresh(), wh: myWhs().includes(d.wh) ? d.wh : myWhs()[0], person: { ...personById('suppliers', d.supplier) }, lines: d.lines.map(l => ({ slug: l.slug, size: l.size, n: l.n ?? 0, g: l.size ? 0 : l.g, per: l.per ?? 'kg', price: 0, odd: l.units.filter(u => u.w !== u.size).map(u => ({ n: u.n, w: u.w })) })) } };
+  open = { key: 'new', f: { ...fresh(), wh: myWhs().includes(d.wh) ? d.wh : myWhs()[0], person: { ...personById('suppliers', d.supplier) }, lines: linesOf(d) } };
 }
 
 export function entryForm(main, key) {
@@ -25,7 +32,7 @@ export function entryForm(main, key) {
   f.lines = f.lines.filter(l => bySlug[l.slug]);
 
   main.innerHTML = formPage({ back: ['in', 'ورود کالا'], title: `ثبت فاکتور خرید${key === 'new' ? '' : ' <em class="chip later">پیش‌نویس</em>'}`,
-    cards: section('تأمین‌کننده', '<div data-person></div>') + goodsCard('ورود به', f.wh)
+    cards: section('تأمین‌کننده', '<div data-person></div><div data-again-box></div>') + goodsCard('ورود به', f.wh)
       + (sells ? section('قیمت فروش', '<p class="hint">قیمت تمام‌شده، میانگین بار قبلی و این بار است. قیمت فروش را خودتان تعیین می‌کنید و با تأیید ورود عوض می‌شود.</p><div data-prices></div>', '', 'sells') : ''),
     sum: [['وزن واقعی', 'data-grams'], ...(priced ? [['کالا', 'data-goods']] : [])],
     extra: `<div class="inputs one"><div class="f"><span>تاریخ</span><div class="date" data-date></div></div>${field('شماره فاکتور فروشنده', `<input data-their value="${esc(f.theirNo)}" autocomplete="off" dir="ltr">`)}${priced ? field('کرایه', amount('data-freight', f.freight, 'تومان', 'کرایه')) + field('تخلیه', amount('data-unload', f.unload, 'تومان', 'هزینه تخلیه')) : ''}${field('توضیح', `<input data-note value="${esc(f.note)}" autocomplete="off">`)}</div>${priced ? '<p class="hint" data-extra></p><div class="pay"><span>مبلغ نهایی</span><strong data-total></strong></div>' : '<p class="hint">ورود بعد از تکمیل قیمت خرید تأیید می‌شود.</p>'}`,
@@ -39,7 +46,9 @@ export function entryForm(main, key) {
     return { lines, grams, goods, add, extra: grams ? add / grams * 1000 : 0, total: goods + add };
   };
   const slugs = () => [...new Set(f.lines.map(l => l.slug))];
+  const offer = () => againNote($('[data-again-box]'), 'suppliers', f.person, !f.lines.length);
   const drawLines = () => {
+    offer();
     ul.innerHTML = f.lines.map((l, i) => {
       const one = l.size >= BAG_FROM ? 'کیسه' : 'بسته';
       return goodRow(i, l.slug, {
@@ -75,13 +84,14 @@ export function entryForm(main, key) {
     return w;
   };
   const picker = goodsPicker($('[data-find]'), { wh: () => f.wh, onPick: (slug, size) => { f.lines.push({ slug, size, n: 0, g: 0, per: 'kg', price: 0, odd: [] }); clear(); drawLines(); ul.lastElementChild.querySelector('[data-qty]').focus(); } });
-  personCard($('[data-person]'), 'suppliers', f, { onChange: () => { clear(); sync(); } });
+  personCard($('[data-person]'), 'suppliers', f, { onChange: () => { clear(); offer(); sync(); } });
   drawLines();
 
   const lineOf = el => f.lines[el.closest('[data-i]')?.dataset.i];
   const keepDraft = text => { saveDraft(f); open = null; toast(text); location.hash = '#/in'; };
   main.onclick = async e => {
     const hit = s => e.target.closest(s);
+    if (hit('[data-again]')) { f.lines = linesOf(docById(hit('[data-again]').dataset.again)); clear(); drawLines(); return; }
     if (hit('[data-save]')) { if (!f.lines.length && !f.person) { $('[data-msg]').textContent = 'هنوز چیزی برای ذخیره نیست.'; return; } return keepDraft('پیش‌نویس ذخیره شد. موجودی هنوز تغییر نکرده است.'); }
     if (hit('[data-remove]')) { if (await ask('پیش‌نویس حذف شود؟', 'این پیش‌نویس روی موجودی اثری نداشته است.', 'حذف پیش‌نویس')) { dropDraftDoc(key); open = null; toast('پیش‌نویس حذف شد'); location.hash = '#/in'; } return; }
     const l = lineOf(e.target); if (!l) return;

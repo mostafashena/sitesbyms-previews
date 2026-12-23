@@ -60,6 +60,15 @@ export function costAfter(now, lines, extra, slug) {
 /** Profit as a share of the cost price. Null when either is unknown. */
 export const margin = (sell, perKg) => sell > 0 && perKg > 0 ? (sell - perKg) / perKg : null;
 
+/**
+ * A selling price after a change by percent, or by toman per kilo. `old` is the price as shown: per pack of `g` grams, or per kilo when g is 0.
+ * `by` is negative for a decrease; the result is rounded to `round` toman.
+ */
+export function changedPrice(old, { g, by, unit, round = 1 }) {
+  const now = unit === 'pct' ? old * (100 + by) / 100 : old + (g ? by * g / 1000 : by);
+  return Math.round(Math.round(now * 1000) / 1000 / round) * round;
+}
+
 export const linked = (docs, id) => docs.filter(d => d.ref === id);
 
 /** What is left of each line of a purchase or a sale after its returns and corrections: [{ units, loose, perKg }]. */

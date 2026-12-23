@@ -5,14 +5,15 @@ import { perms, roleText } from './access-core.js';
 import { dashboard } from './dashboard.js';
 import { docList } from './lists.js';
 import { docPage } from './doc.js';
-import { entryForm, dropEntry } from './entry-form.js';
-import { saleForm, dropSale } from './sale-form.js';
+import { entryForm, copyEntry, dropEntry } from './entry-form.js';
+import { saleForm, copySale, dropSale } from './sale-form.js';
 import { stockForm, dropStockForms } from './stock-forms.js';
 import { prepare } from './prepare.js';
 import { amend } from './amend.js';
 import { personList, personPage } from './people.js';
 import { stockPage } from './stock.js';
-import { productList, productPage } from './products.js';
+import { productList, productPage, dropPicked } from './products.js';
+import { bulkPrices, dropBulk } from './bulk.js';
 import { productForm, dropDraft } from './product-form.js';
 import { userList, userForm } from './users.js';
 import { ready } from './images.js';
@@ -30,9 +31,9 @@ const list = type => main => docList(main, type), form = type => main => stockFo
 // address -> [title, page, menu item, needed permission]
 const routes = [
   [/^$/, 'داشبورد', dashboard, ''],
-  [/^products$/, 'محصولات', productList, 'products'], [/^products\/(new)$/, 'محصول تازه', productForm, 'products', 'products'],
+  [/^products$/, 'محصولات', productList, 'products'], [/^products\/prices$/, 'تغییر گروهی قیمت', bulkPrices, 'products', 'products'], [/^products\/(new)$/, 'محصول تازه', productForm, 'products', 'products'],
   [/^products\/([\w-]+)\/edit$/, 'ویرایش محصول', productForm, 'products', 'products'], [/^products\/([\w-]+)$/, 'محصول', productPage, 'products'],
-  [/^stock$/, 'انبار', stockPage, 'stock'],
+  [/^stock(?:\/(low))?$/, 'انبار', stockPage, 'stock'],
   [/^in$/, 'ورود کالا', list('in'), 'in', 'in'], [/^in\/(new|draft-\w+)$/, 'ثبت فاکتور خرید', entryForm, 'in', 'in'],
   [/^out$/, 'خروج کالا', list('out'), 'out', ['out', 'send']], [/^out\/new$/, 'ثبت سفارش', saleForm, 'out', 'out'],
   [/^prepare\/(out-\d+)$/, 'آماده‌سازی و ارسال', prepare, 'out', 'send'], [/^(back\/(?:in|out)-\d+|fix\/in-\d+)$/, 'مرجوعی و اصلاح', amend, null],
@@ -96,7 +97,9 @@ function frame() {
   };
 }
 
-const dropForms = () => { dropDraft(); dropEntry(); dropSale(); dropStockForms(); };
+const dropForms = () => { dropDraft(); dropEntry(); dropSale(); dropStockForms(); dropBulk(); dropPicked(); };
+// From a person's page, which the forms themselves import.
+addEventListener('pb:repeat', e => { const d = e.detail; if (d.type === 'out') copySale(d); else copyEntry(d); location.hash = `#/${d.type}/new`; });
 addEventListener('pb:user', () => { app.className = ''; });
 
 let shown = null;

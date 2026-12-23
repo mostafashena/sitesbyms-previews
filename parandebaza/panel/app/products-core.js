@@ -35,6 +35,7 @@ export function problems(p, list, docs, old = null) {
   else if (others.some(x => same(x.name, p.name))) out.push(['name', 'محصول دیگری همین نام را دارد. نوع یا درجه را هم در نام بنویسید.']);
   if (!p.code.trim()) out.push(['code', 'کد محصول را بنویسید.']);
   else if (others.some(x => same(x.code, p.code))) out.push(['code', 'این کد برای محصول دیگری است.']);
+  if (p.min !== undefined && !(p.min >= 0)) out.push(['min', 'حداقل موجودی را با عدد بنویسید.']);
   if (!p.packs.length) out.push(['packs', 'دست‌کم یک بسته‌بندی اضافه کنید.']);
   if (p.packs.some(k => !Number.isInteger(k.g) || k.g < 1 || k.g > MAX_PACK)) out.push(['packs', 'وزن هر بسته‌بندی را درست بنویسید.']);
   if (new Set(p.packs.map(k => k.g)).size < p.packs.length) out.push(['packs', 'دو بسته‌بندی وزن یکسان دارند.']);
@@ -146,3 +147,6 @@ export function popular(docs, { from = 0, customer = null } = {}) {
   for (const d of docs) if (d.type === 'out' && d.at >= from && (!customer || d.customer === customer)) for (const l of d.lines) { const n = seen.get(l.slug) ?? 0; seen.delete(l.slug); seen.set(l.slug, n + 1); }
   return customer ? [...seen.keys()].reverse() : [...seen].sort((a, b) => b[1] - a[1]).map(x => x[0]);
 }
+
+/** Active products whose available stock is under their minimum, the emptiest first: [{ p, free, min }]. */
+export const shortages = (products, freeOf) => products.filter(p => p.active && p.min > 0).map(p => ({ p, free: freeOf(p.slug), min: p.min })).filter(x => x.free < x.min).sort((a, b) => a.free / a.min - b.free / b.min);

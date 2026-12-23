@@ -12,7 +12,7 @@ export const priceRows = p => [
   ['loose', 'فله', 0, p.loose.perKg],
   ...(p.packs.some(k => k.on && !small(k.g)) ? [['wholesale', `عمده، از ${weight(WHOLESALE)}`, 0, p.wholesale]] : []),
 ];
-const show = (g, perKg) => perKg ? Math.round(g ? perKg * g / 1000 : perKg) : 0;
+export const shownPrice = (g, perKg) => perKg ? Math.round(g ? perKg * g / 1000 : perKg) : 0;
 export function marginText(sell, cost) {
   const m = margin(sell, cost);
   return m === null ? '<span class="gain none">سود نامشخص</span>' : `<span class="gain${m < 0 ? ' loss' : ''}">${fa(Math.abs(Math.round(m * 1000) / 10)).replace('.', '٫')}٪ ${m < 0 ? 'زیان' : 'سود'}</span>`;
@@ -20,13 +20,13 @@ export function marginText(sell, cost) {
 
 /** Price fields of one product. `set` holds changed prices per kilo and is written to as the person types. */
 export function priceFields(p, set) {
-  return `<ul class="prices">${priceRows(p).map(([key, name, g, was]) => `<li data-price="${key}" data-g="${g}"><b>${name}</b>${amount('data-sell', show(g, set[key] ?? was), g ? 'هر بسته' : 'هر کیلو', `قیمت فروش ${name}`)}<span data-gain></span><small data-was></small></li>`).join('')}</ul>`;
+  return `<ul class="prices">${priceRows(p).map(([key, name, g, was]) => `<li data-price="${key}" data-g="${g}"><b>${name}</b>${amount('data-sell', shownPrice(g, set[key] ?? was), g ? 'هر بسته' : 'هر کیلو', `قیمت فروش ${name}`)}<span data-gain></span><small data-was></small></li>`).join('')}</ul>`;
 }
 export function syncPrices(box, p, set, cost) {
   for (const [key, , g, was] of priceRows(p)) {
     const li = box.querySelector(`[data-price="${key}"]`), now = set[key] ?? was;
     li.querySelector('[data-gain]').innerHTML = marginText(now, cost);
-    li.querySelector('[data-was]').textContent = [g && now ? `هر کیلو ${num(Math.round(now))}` : '', set[key] !== undefined && was ? `قبلاً ${num(show(g, was))}` : ''].filter(Boolean).join('، ');
+    li.querySelector('[data-was]').textContent = [g && now ? `هر کیلو ${num(Math.round(now))}` : '', set[key] !== undefined && was ? `قبلاً ${num(shownPrice(g, was))}` : ''].filter(Boolean).join('، ');
   }
 }
 /** Reads one price field into `set`. False when it is not a price. */
@@ -34,7 +34,7 @@ export function readPrice(input, p, set) {
   const li = input.closest('[data-price]'), key = li.dataset.price, g = Number(li.dataset.g), n = typed(input), was = priceRows(p).find(r => r[0] === key)[3];
   input.closest('.amount').classList.toggle('wrong', !(n >= 0));
   if (!(n >= 0)) { set[key] = NaN; return false; }
-  if (n === show(g, was)) delete set[key]; else set[key] = g ? n / g * 1000 : n;
+  if (n === shownPrice(g, was)) delete set[key]; else set[key] = g ? n / g * 1000 : n;
   return true;
 }
 export const pricesOk = set => Object.values(set).every(v => v > 0);
