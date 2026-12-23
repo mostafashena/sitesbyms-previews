@@ -1,0 +1,2 @@
+# Tests are kept in the repository but are not served.
+RedirectMatch 404 /parandebaza/panel/_test(/|$)
