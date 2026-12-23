@@ -70,7 +70,7 @@ function order(form, onAdd) {
       if (!Number.isInteger(n) || n > 99_999) return { problem: 'تعداد را با عدد کامل بنویسید.', at: i };
       if (n) out.push({ slug, kind: 'pack', pack: +i.dataset.n, n });
     }
-    if (big.value.trim()) {
+    if (big?.value.trim()) {
       const n = readAmount(big.value), g = Math.round(n * UNIT[form.unit.value] / 10) * 10;
       if (Number.isNaN(n)) return { problem: 'وزن را با عدد بنویسید، مثلا ۷۵ یا ۲٫۵.', at: big };
       if (g && g < BAG) return { problem: `سفارش وزنی از ${weight(BAG)} شروع می‌شود. برای کمتر از آن، بسته کوچک انتخاب کنید.`, at: big, offer: [BAG] };
@@ -84,7 +84,7 @@ function order(form, onAdd) {
     const { out, problem, at, offer = [] } = read();
     for (const i of $$('input:not([type=radio])', form)) i.setAttribute('aria-invalid', i === at);
     for (const li of $$('[data-pack]', form)) li.classList.toggle('on', !!out?.some(l => l.pack === +li.dataset.pack));
-    big.closest('li').classList.toggle('on', !!out?.some(l => l.kind === 'weight'));
+    big?.closest('li').classList.toggle('on', !!out?.some(l => l.kind === 'weight'));
     const q = out?.length ? quote(out) : null;
     const short = q && shortage(out.reduce(addLine, lines), slug);
     $('[data-total]', form).textContent = q ? toman(q.total) : 'انتخاب بسته و تعداد';
@@ -114,7 +114,8 @@ function order(form, onAdd) {
     setLines(out.reduce(addLine, lines));
     toast(out.length === 1 ? `${describe(out[0])} ${product.name} به سبد اضافه شد.` : `${num(out.length)} نوع بسته ${product.name} به سبد اضافه شد.`);
     for (const i of $$('[data-n]', form)) i.value = num(0);
-    big.value = ''; draw(); onAdd?.();
+    if (big) big.value = '';
+    draw(); onAdd?.();
   });
   draw();
 }

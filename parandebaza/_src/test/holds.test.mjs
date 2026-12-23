@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeHolds, HOLD_MS } from '../../assets/holds.js';
 
-const lines = [{ slug: 'white-millet', kind: 'pack', pack: 50_000, n: 2 }];
+const lines = [{ slug: 'foreign-millet', kind: 'pack', pack: 50_000, n: 2 }];
 function shop() {
   const data = {}, box = { get: k => data[k], set: (k, v) => { data[k] = structuredClone(v); } };
   let t = 1e12;

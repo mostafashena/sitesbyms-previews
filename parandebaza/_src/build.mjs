@@ -1,6 +1,6 @@
 // Writes the static pages. No dependencies: node _src/build.mjs [preview-dir]
 // With preview-dir, also writes a single-page version whose links are #names, for hosts that show one document.
-import { mkdirSync, writeFileSync, readFileSync, readdirSync, cpSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, cpSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { products } from '../assets/catalog.js';
@@ -17,8 +17,8 @@ const sprite = `<svg hidden xmlns="http://www.w3.org/2000/svg">${readdirSync(joi
 
 const site = 'پرنده بازا';
 const pages = [
-  ['home', `${site}، انواع ارزن و دان مرغ`, 'خرید ارزن، مخلوط پرندگان و دان مرغ، از بسته ۲۰۰ گرمی تا بار چند تنی.', t.home],
-  ['products', `محصولات | ${site}`, 'ارزن، مخلوط پرندگان و دان مرغ در بسته‌بندی‌های مختلف.', t.list],
+  ['home', `${site}، ارزن، غلات و خوراک پرندگان`, 'خرید ارزن، گندم و ذرت، حبوبات، مخلوط کبوتر و عروس هلندی و خوراک مرغ، از بسته ۲۰۰ گرمی تا بار چند تنی.', t.home],
+  ['products', `محصولات | ${site}`, 'ارزن، غلات، حبوبات، مخلوط پرندگان و خوراک مرغ در بسته‌بندی‌های مختلف.', t.list],
   ...products.map(p => [productRoute(p.slug), `${p.name} | ${site}`, `${p.name}، مناسب ${p.use}.`, c => t.product(c, p)]),
   ['cart', `سبد خرید | ${site}`, 'سبد خرید پرنده بازا', t.cart],
   ['checkout', `تکمیل خرید | ${site}`, 'تکمیل خرید از پرنده بازا', t.checkout],
@@ -64,6 +64,12 @@ for (const [name, title, desc, view] of pages) {
   const file = join(out, path, 'index.html');
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, shell({ root }, { title, desc, active: name, main: view({ root }) }));
+}
+
+// The host never deletes files, so pages of products that are gone are overwritten with a redirect.
+for (const slug of readdirSync(join(out, 'products'))) {
+  const file = join(out, 'products', slug, 'index.html');
+  if (existsSync(file) && !products.some(p => p.slug === slug)) writeFileSync(file, '<!DOCTYPE html>\n<html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=../"><title>محصولات</title><a href="../">دیدن محصولات</a></html>\n');
 }
 
 const preview = process.argv[2];

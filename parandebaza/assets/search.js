@@ -7,7 +7,7 @@ export const plain = s => String(s).toLowerCase()
 const cache = new WeakMap();
 function fields(p) {
   let f = cache.get(p);
-  if (!f) cache.set(p, f = { name: plain(p.name), rest: plain([p.use, p.contents, kinds[p.kind], ...p.birds.map(b => birds[b].name)].join(' ')) });
+  if (!f) cache.set(p, f = { name: plain(p.name), rest: plain([p.use, p.contents, p.brand ?? '', kinds[p.kind], ...p.birds.map(b => birds[b].name)].join(' ')) });
   return f;
 }
 

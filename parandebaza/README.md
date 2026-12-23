@@ -4,7 +4,7 @@ Static storefront in Persian: landing, product list with search and filters, pro
 
 | Path | What it is |
 | --- | --- |
-| `assets/catalog.js` | Products, birds, prices per kilo, pack sizes, stock and photo credits. All values are samples. |
+| `assets/catalog.js` | Products, birds, prices per kilo, pack sizes, stock and photo credits. Names are the client's; prices, sizes and stock are not confirmed. |
 | `assets/engine.js` | Weight, price and stock rules, free of DOM code |
 | `assets/holds.js` | The 15-minute stock hold, free of DOM code |
 | `assets/search.js` | Product search |
@@ -26,6 +26,10 @@ The `index.html` files are generated. After changing the catalogue, an article o
 
 Product pictures are `assets/img/p/<slug>-<view>.webp`, plus a small `-s` copy. Views: `sack`, `pouch`, `bowl`, `mac` (close-up). `bowl` is optional: without a file it is left out of the gallery at build time.
 
+Products of other companies have a `brand`. Their `sack` and `pouch` pictures are a cut-out bowl of the feed, never a Parande Baza bag, until the maker's own pack photos may be used. Goods without a 50 kg pack are sold in the maker's packs only and have no order by weight.
+
+When a product is removed, the build replaces its page with a redirect to the list, because the host never deletes files.
+
 ## Weight rules
 
 - The ordered weight is charged and delivered in full. Bags are picked oldest first by real weight, and any gap is filled from loose stock at the same price per kilo.
@@ -45,7 +49,7 @@ Holds and orders are saved in the browser, so other tabs of the same browser see
 
 ## Printed invoice
 
-Rows shrink as items are added so an order prints on one A4 or Letter page. The largest possible order of the sample catalogue has 45 rows.
+Rows shrink as items are added so an order prints on one A4 or Letter page. An order of 45 rows was tested; the whole catalogue with every pack size would need more than one page.
 
 ## Not built yet
 

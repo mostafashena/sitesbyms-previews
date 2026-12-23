@@ -1,4 +1,4 @@
-import { products, birds, kinds, sizes, credits, bySlug, BAG, WHOLESALE } from '../assets/catalog.js';
+import { products, birds, kinds, kindShots, sizes, credits, bySlug, isBulk, BAG, WHOLESALE } from '../assets/catalog.js';
 import { num, toman, weight, packName } from '../assets/format.js';
 import { href, productRoute, articleRoute } from '../assets/routes.js';
 import { ic, card, shot, orderBox, kindName, birdNames, packPrice } from '../assets/views.js';
@@ -41,25 +41,30 @@ export const footer = c => `<footer class="foot"><div class="wrap">
   <nav aria-label="راهنمای خرید"><h2>راهنمای خرید</h2>${link(c, 'faq', 'سوال‌های پرتکرار')}${link(c, 'shipping', 'ارسال و مرجوعی')}${link(c, 'terms', 'قوانین خرید')}${link(c, 'privacy', 'حریم خصوصی')}</nav>
   <nav aria-label="پرنده بازا"><h2>پرنده بازا</h2>${link(c, 'about', 'درباره ما')}${link(c, 'contact', 'تماس با ما')}${link(c, 'magazine', 'مجله')}${link(c, 'credits', 'منبع عکس‌ها')}</nav>
   <div class="trust"><h2>نماد اعتماد</h2><div>${ic('shield')}<b>اینماد</b><small>پس از دریافت کد مشتری</small></div></div>
-  <p class="note">نسخه اولیه برای بررسی. محصولات، قیمت‌ها، موجودی و اطلاعات تماس نمونه است و سفارش واقعی ثبت نمی‌شود.</p>
+  <p class="note">نسخه اولیه برای بررسی. قیمت‌ها، موجودی و اطلاعات تماس نمونه است و سفارش واقعی ثبت نمی‌شود.</p>
 </div></footer>`;
 
 const story = (c, a, big) => `<article class="story${big ? ' big' : ''}"><a href="${href(articleRoute(a.slug), c)}"><div class="ph"><img src="${photo(c, a.cover)}" alt="" loading="lazy" style="object-position:${a.at}"></div><div><small>${a.topic}، ${num(a.min)} دقیقه</small><h3>${a.title}</h3>${big ? `<p>${a.lead}</p>` : ''}</div></a></article>`;
+const inKind = k => products.filter(p => p.kind === k).length;
 const count = b => products.filter(p => p.birds.includes(b)).length;
 
 export const home = c => `
 <section class="hero">
   <div class="stage" aria-hidden="true"><i class="sun"></i><picture><source media="(max-width:860px)" srcset="${c.root}assets/img/hero-m.webp"><img src="${c.root}assets/img/hero.webp" alt="" fetchpriority="high"></picture></div>
-  <div class="wrap"><div class="say"><h1>انواع ارزن و دان مرغ</h1><p>از بسته ۲۰۰ گرمی تا بار چند تنی.</p>
+  <div class="wrap"><div class="say"><h1>ارزن، غلات و خوراک پرندگان</h1><p>از بسته ۲۰۰ گرمی تا بار چند تنی.</p>
   ${finder('find-home', 'دنبال چه محصولی هستید؟')}</div></div>
 </section>
+<section class="kinds"><div class="wrap">
+  <h2>دسته‌بندی محصولات</h2>
+  <ul>${Object.entries(kinds).map(([k, t]) => `<li><a href="${href('products', { ...c, sub: k })}"><img src="${shot(c, kindShots[k], 'bowl')}" alt="" width="900" height="900" loading="lazy"><b>${t}</b><small>${num(inKind(k))} محصول</small></a></li>`).join('')}</ul>
+</div></section>
 <section class="birds"><div class="wrap">
-  <h2>برای کدام پرنده؟</h2>
+  <h2>خوراک مناسب برای</h2>
   <div class="mosaic">${Object.entries(birds).map(([k, b]) => `<a href="${href('products', { ...c, sub: k })}"><img src="${photo(c, b.photo)}" alt="" loading="lazy" style="object-position:${b.at}"><span><b>${b.name}</b><small>${num(count(k))} محصول</small></span></a>`).join('')}</div>
 </div></section>
 <section class="range"><div class="wrap">
   <div class="head"><h2>محصولات</h2><a class="more" href="${href('products', c)}">همه محصولات ${ic('arrow-left')}</a></div>
-  <div class="grid">${['white-millet', 'budgie-mix', 'layer-feed', 'chick-feed', 'red-millet', 'canary-mix', 'broiler-feed', 'pigeon-mix'].map(s => card(c, bySlug[s])).join('')}</div>
+  <div class="grid">${['pigeon-mix', 'foreign-millet', 'gohardaneh-layer', 'cockatiel-mix', 'corn', 'sehramiz-pigeon', 'hemp-seed', 'gohardaneh-starter'].map(s => card(c, bySlug[s])).join('')}</div>
 </div></section>
 <section class="whole" id="wholesale"><div class="wrap">
   <img src="${c.root}assets/img/pallet.webp" alt="پالت کیسه‌های پرنده بازا" width="1100" height="900" loading="lazy">
@@ -82,8 +87,8 @@ export const list = c => `
     <label class="sel"><span class="vh">ترتیب</span><select id="sort"><option value="">پیش‌فرض</option><option value="up">ارزان‌ترین</option><option value="down">گران‌ترین</option></select></label></div>
   <div class="cols">
     <form class="facets" data-facets><div class="fhead"><h2>فیلتر</h2><button class="tool" type="button" data-filters aria-label="بستن فیلتر">${ic('x')}</button></div>
-      ${facet('bird', 'پرنده', Object.entries(birds).map(([k, b]) => [k, b.name, count(k)]))}
-      ${facet('kind', 'نوع', Object.entries(kinds).map(([k, t]) => [k, t, products.filter(p => p.kind === k).length]))}
+      ${facet('bird', 'مناسب برای', Object.entries(birds).map(([k, b]) => [k, b.name, count(k)]))}
+      ${facet('kind', 'نوع', Object.entries(kinds).map(([k, t]) => [k, t, inKind(k)]))}
       ${facet('size', 'بسته‌بندی', Object.entries(sizes).map(([k, [t, ok]]) => [k, t, products.filter(p => p.packs.some(x => ok(x.g))).length]))}
       <button class="btn y wide" type="button" data-filters>دیدن محصولات</button></form>
     <div><div class="state"><p data-count aria-live="polite">${num(products.length)} محصول</p><div class="active" data-active></div></div>
@@ -95,7 +100,8 @@ export const list = c => `
 
 export const product = (c, p) => {
   const ready = ([k]) => k !== 'bowl' || existsSync(new URL(`../assets/img/p/${p.slug}-bowl.webp`, import.meta.url));
-  const views = [['sack', p.tone, `کیسه ${p.name}`], ['bowl', 'full', `${p.name} در کاسه`], ['pouch', p.tone, `بسته ${p.name}`], ['mac', 'full', `${p.name} از نزدیک`], ['photo', 'full', birdNames(p)]].filter(ready);
+  const own = !p.brand; // other brands are shown by their feed, not in our packs
+  const views = [own && ['sack', p.tone, `کیسه ${p.name}`], ['bowl', 'full', `${p.name} در کاسه`], own && ['pouch', p.tone, `بسته ${p.name}`], ['mac', 'full', `${p.name} از نزدیک`], ['photo', 'full', birdNames(p)]].filter(v => v && ready(v));
   const src = (k, s) => k === 'photo' ? photo(c, p.photo) : shot(c, p.slug, k, s);
   const related = products.filter(o => o !== p).map(o => [o.birds.filter(b => p.birds.includes(b)).length * 2 + (o.kind === p.kind), o]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]);
   const d = descriptions[p.slug];
@@ -113,8 +119,8 @@ export const product = (c, p) => {
       ${orderBox(c, p)}</div>
   </div>
   <div class="facts"><div class="about"><h2>توضیحات</h2>${d.about.map(t => `<p>${t}</p>`).join('')}<h3>روش مصرف</h3><p>${d.use}</p><h3>نگهداری</h3><p>${d.store}</p></div>
-    <aside><h2>مشخصات</h2><dl><div><dt>محتوا</dt><dd>${p.contents}</dd></div><div><dt>مناسب</dt><dd>${birdNames(p)}</dd></div><div><dt>نوع</dt><dd>${kindName(p)}</dd></div><div><dt>بسته‌ها</dt><dd>${p.packs.map(k => weight(k.g)).join('، ')}</dd></div></dl>
-    <h2>قیمت هر کیلو</h2><ol class="tiers">${[['bag', 'از ۵۰ کیلو'], ['wholesale', 'از ۵۰۰ کیلو']].map(([k, t]) => `<li data-tier="${k}"><span>${t}</span><b>${toman(p.perKg[k])}</b></li>`).join('')}</ol><p>برای کیسه و سفارش وزنی. بسته‌های کوچک قیمت خودشان را دارند.</p></aside></div>
+    <aside><h2>مشخصات</h2><dl>${p.brand ? `<div><dt>برند</dt><dd>${p.brand}</dd></div>` : ''}<div><dt>محتوا</dt><dd>${p.contents}</dd></div><div><dt>مناسب</dt><dd>${birdNames(p)}</dd></div><div><dt>نوع</dt><dd>${kindName(p)}</dd></div><div><dt>بسته‌ها</dt><dd>${p.packs.map(k => weight(k.g)).join('، ')}</dd></div></dl>
+    ${isBulk(p) ? `<h2>قیمت هر کیلو</h2><ol class="tiers">${[['bag', 'از ۵۰ کیلو'], ['wholesale', 'از ۵۰۰ کیلو']].map(([k, t]) => `<li data-tier="${k}"><span>${t}</span><b>${toman(p.perKg[k])}</b></li>`).join('')}</ol><p>برای کیسه و سفارش وزنی. ${p.packs.length > 1 ? 'بسته‌های کوچک قیمت خودشان را دارند.' : ''}</p>` : ''}</aside></div>
   <div class="head"><h2>محصولات نزدیک</h2></div>
   <div class="grid">${related.map(o => card(c, o)).join('')}</div>
   <div class="head second"><h2>از مجله</h2></div>
@@ -182,7 +188,7 @@ export const about = c => `<section class="info-page"><div class="wrap">${crumbs
   <div class="intro"><h1>درباره پرنده بازا</h1><div><p>پرنده بازا مرکز تخصصی ارزن و دان مرغ است. از پرنده خانگی شما تا مرغداری و پرنده‌فروشی، خوراک خوب و تازه را با خیال راحت از ما بخرید.</p></div></div>
   <ul class="values">${[['user', 'مشتری‌مداری', 'رضایت شما برای ما از هر فروشی مهم‌تر است.'], ['shield', 'تضمین کیفیت', 'دان تمیز، تازه و سالم به دستتان می‌رسد.'], ['message-circle', 'مشاوره تخصصی', 'کمک می‌کنیم خوراک مناسب پرنده‌تان را پیدا کنید.'], ['truck', 'ارسال سریع', 'سفارش شما را زود آماده و به همه شهرها می‌فرستیم.']].map(([i, t, p]) => `<li>${ic(i)}<h3>${t}</h3><p>${p}</p></li>`).join('')}</ul>
   <div class="head second"><h2>چه می‌فروشیم</h2></div>
-  <div class="sells">${[['millet', 'yellow-millet'], ['mix', 'pigeon-mix'], ['feed', 'layer-feed']].map(([k, s]) => `<a href="${href('products', { ...c, sub: k })}"><img src="${shot(c, s, 'bowl')}" alt="" width="900" height="900" loading="lazy"><b>${kinds[k]}</b></a>`).join('')}</div>
+  <div class="sells">${['millet', 'mix', 'feed'].map(k => [k, kindShots[k]]).map(([k, s]) => `<a href="${href('products', { ...c, sub: k })}"><img src="${shot(c, s, 'bowl')}" alt="" width="900" height="900" loading="lazy"><b>${kinds[k]}</b></a>`).join('')}</div>
   ${askUs(c, 'برای خرید عمده یا مشاوره')}
 </div></section>`;
 

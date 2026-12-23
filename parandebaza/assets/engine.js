@@ -5,7 +5,7 @@
 //  - Loose goods are not sold online: an order by weight is a whole number of full bags.
 //  - If loose stock runs out, a bag is opened and its weight moves to loose.
 //  - Filling the gap costs the same per kilo as the rest of the order.
-import { BAG, WHOLESALE, delivery } from './catalog.js';
+import { BAG, WHOLESALE, delivery, isBulk } from './catalog.js';
 
 export const isWeightPriced = line => line.kind === 'weight' || line.pack === BAG;
 export const lineGrams = line => line.kind === 'weight' ? line.g : line.pack * line.n;
@@ -106,7 +106,7 @@ export function cleanLines(value, catalog) {
   const good = value.filter(l => {
     const p = l && Object.hasOwn(catalog, l.slug) && catalog[l.slug];
     if (!p) return false;
-    if (l.kind === 'weight') return Number.isSafeInteger(l.g) && l.g >= BAG && l.g % BAG === 0 && l.g <= 1e9;
+    if (l.kind === 'weight') return isBulk(p) && Number.isSafeInteger(l.g) && l.g >= BAG && l.g % BAG === 0 && l.g <= 1e9;
     return l.kind === 'pack' && p.packs.some(k => k.g === l.pack) && Number.isSafeInteger(l.n) && l.n > 0 && l.n < 1e5;
   });
   return good.reduce((a, l) => addLine(a, l.kind === 'weight'
