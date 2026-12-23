@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bySlug, products, BAG, MIN_WEIGHT } from '../../assets/catalog.js';
+import { bySlug, products, BAG } from '../../assets/catalog.js';
 import * as E from '../../assets/engine.js';
 import * as F from '../../assets/format.js';
 
@@ -22,15 +22,19 @@ test('20 bags cost and weigh the same as one ton', () => {
   assert.equal(a.total, b.total);
   assert.deepEqual(a.lines[0].load, b.lines[0].load);
 });
-test('small weights are sold from loose stock at the loose price', () => {
-  const l = q(w('white-millet', 1500)).lines[0];
-  assert.equal(l.total, 33_000);
-  assert.deepEqual([l.load.bags.length, l.load.loose, l.load.opened], [0, 1500, 0]);
+test('a bag is opened when loose stock cannot top up light bags', () => {
+  const stock = { bags: [[49_000, 60]], loose: 10_000, packs: {} };
+  const l = E.allocate(stock, 1e6);
+  assert.equal(sum(l), 1e6); assert.equal(l.short, 0); assert.equal(l.opened, 1);
 });
-test('a bag is opened when loose stock is not enough', () => {
-  const r = q(w('white-millet', 45_000), w('white-millet', 45_000));
-  assert.ok(r.ok);
-  assert.equal(r.lines[1].load.opened, 1);
+test('loose goods are not sold online', () => {
+  for (const pr of products) {
+    assert.equal(pr.perKg.loose, undefined);
+    const s = E.openStock(pr), max = E.sellable(s);
+    assert.ok(max <= s.bags.reduce((n, [, k]) => n + k, 0) * BAG);
+    assert.equal(q(w(pr.slug, max)).ok, true); assert.equal(q(w(pr.slug, max + BAG)).ok, false);
+  }
+  assert.deepEqual(E.cleanLines([w('white-millet', 1500), w('white-millet', 75_000), w('white-millet', 100_000)], bySlug), [w('white-millet', 100_000)]);
 });
 test('small packs keep their own price and stock', () => {
   assert.equal(q(p('white-millet', 200, 3)).total, 18_000);
@@ -41,32 +45,24 @@ test('price steps count all bags and kilos of one product', () => {
   assert.ok(r.lines.every(l => l.tier === 'wholesale'));
 });
 test('two lines cannot reserve the same bag', () => {
-  const all = E.stockGrams(E.openStock(bySlug['layer-feed']));
+  const all = E.sellable(E.openStock(bySlug['layer-feed']));
   assert.ok(q(w('layer-feed', all)).ok);
   const r = q(p('layer-feed', BAG, 10), w('layer-feed', all - 400_000));
   assert.equal(r.ok, false);
   assert.equal(r.lines[1].load.short, 100_000);
 });
-test('any weight in stock is delivered exactly', () => {
+test('every order of full bags in stock is delivered exactly', () => {
   for (const pr of products) {
-    const max = E.stockGrams(E.openStock(pr));
-    for (let i = 0; i < 4000; i++) {
-      const g = MIN_WEIGHT + Math.floor(Math.random() * (max - MIN_WEIGHT));
+    const max = E.sellable(E.openStock(pr));
+    for (let g = BAG; g <= max; g += BAG) {
       const l = q(w(pr.slug, g)).lines[0];
       assert.equal(sum(l.load), g); assert.equal(l.load.short, 0);
     }
-    assert.equal(q(w(pr.slug, max + 1)).lines[0].load.short, 1);
+    assert.equal(q(w(pr.slug, max + BAG)).lines[0].load.short, BAG);
   }
 });
-test('better step is offered only when it costs no more', () => {
-  const m = bySlug['white-millet'];
-  assert.equal(E.betterStep(m, 40_000), null);
-  assert.equal(E.betterStep(m, 49_000).total, 1_000_000);
-  assert.equal(E.betterStep(m, 490_000).grams, 500_000);
-  assert.equal(E.betterStep(m, 600_000), null);
-});
 test('saved carts are cleaned', () => {
-  const r = E.cleanLines([null, { slug: '__proto__' }, w('white-millet', -5), w('white-millet', MIN_WEIGHT - 1), w('gone', 500), p('white-millet', 300, 1),
+  const r = E.cleanLines([null, { slug: '__proto__' }, w('white-millet', -5), w('gone', 500), p('white-millet', 300, 1),
     p('white-millet', 200, 1.5), p('white-millet', 200, 2), p('white-millet', 200, 1)], bySlug);
   assert.deepEqual(r, [p('white-millet', 200, 3)]);
 });
@@ -85,11 +81,12 @@ test('an order of 10 big bags and 200 small packs is priced in one go', () => {
 });
 test('goods held or sold to others are not offered again', () => {
   const pr = bySlug['white-millet'], all = E.stockGrams(E.openStock(pr)), taken = [w('white-millet', 1e6), p('white-millet', 200, 100)];
-  const left = E.stockAfter(pr, taken);
+  const left = E.stockAfter(pr, taken), max = E.sellable(left);
   assert.equal(E.stockGrams(left), all - 1e6);
   assert.equal(left.packs[200], pr.stock.packs[200] - 100);
-  assert.equal(E.quoteCart([w('white-millet', all - 1e6)], bySlug, taken).ok, true);
-  assert.equal(E.quoteCart([w('white-millet', all - 1e6 + 1000)], bySlug, taken).ok, false);
+  assert.equal(max, E.sellable(E.openStock(pr)) - 1e6);
+  assert.equal(E.quoteCart([w('white-millet', max)], bySlug, taken).ok, true);
+  assert.equal(E.quoteCart([w('white-millet', max + BAG)], bySlug, taken).ok, false);
 });
 test('amounts are written in words', () => {
   assert.deepEqual([0, 1000, 21, 1_019_000, 19_000_000, 110_305].map(F.words),

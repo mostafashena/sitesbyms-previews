@@ -106,7 +106,7 @@ export const product = (c, p) => {
   </div>
   <div class="facts"><div class="about"><h2>توضیحات</h2>${d.about.map(t => `<p>${t}</p>`).join('')}<h3>روش مصرف</h3><p>${d.use}</p><h3>نگهداری</h3><p>${d.store}</p></div>
     <aside><h2>مشخصات</h2><dl><div><dt>محتوا</dt><dd>${p.contents}</dd></div><div><dt>مناسب</dt><dd>${birdNames(p)}</dd></div><div><dt>نوع</dt><dd>${kindName(p)}</dd></div><div><dt>بسته‌ها</dt><dd>${p.packs.map(k => weight(k.g)).join('، ')}</dd></div></dl>
-    <h2>قیمت هر کیلو</h2><ol class="tiers">${[['loose', 'کمتر از ۵۰ کیلو'], ['bag', 'از ۵۰ کیلو'], ['wholesale', 'از ۵۰۰ کیلو']].map(([k, t]) => `<li data-tier="${k}"><span>${t}</span><b>${toman(p.perKg[k])}</b></li>`).join('')}</ol><p>برای کیسه و سفارش وزنی. بسته‌های کوچک قیمت خودشان را دارند.</p></aside></div>
+    <h2>قیمت هر کیلو</h2><ol class="tiers">${[['bag', 'از ۵۰ کیلو'], ['wholesale', 'از ۵۰۰ کیلو']].map(([k, t]) => `<li data-tier="${k}"><span>${t}</span><b>${toman(p.perKg[k])}</b></li>`).join('')}</ol><p>برای کیسه و سفارش وزنی. بسته‌های کوچک قیمت خودشان را دارند.</p></aside></div>
   <div class="head"><h2>محصولات نزدیک</h2></div>
   <div class="grid">${related.map(o => card(c, o)).join('')}</div>
   <div class="head second"><h2>از مجله</h2></div>

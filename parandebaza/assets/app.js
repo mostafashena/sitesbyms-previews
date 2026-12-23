@@ -1,5 +1,5 @@
-import { products, bySlug, birds, kinds, sizes, delivery, BAG, MIN_WEIGHT } from './catalog.js';
-import { quoteCart, addLine, cleanLines, betterStep, lineKey, isWeightPriced, tierOf, stockAfter, stockGrams, shipCost } from './engine.js';
+import { products, bySlug, birds, kinds, sizes, delivery, BAG } from './catalog.js';
+import { quoteCart, addLine, cleanLines, lineKey, isWeightPriced, tierOf, stockAfter, sellable, shipCost } from './engine.js';
 import { num, toman, weight, packName, packCount, readAmount, latin, loadText, words, when, clock } from './format.js';
 import { href, productRoute } from './routes.js';
 import { search, plain } from './search.js';
@@ -54,7 +54,7 @@ function shortage(next, slug) {
   const l = quote(next).lines.find(x => x.load.short && (!slug || x.line.slug === slug));
   if (!l) return '';
   const stock = stockAfter(l.product, holds.taken()), held = holds.taken().some(t => t.slug === l.line.slug);
-  const left = isWeightPriced(l.line) ? weight(stockGrams(stock)) : packCount(l.line.pack, stock.packs[l.line.pack] ?? 0);
+  const left = isWeightPriced(l.line) ? weight(sellable(stock)) : packCount(l.line.pack, stock.packs[l.line.pack] ?? 0);
   return `موجودی ${left} است${lines.some(x => x.slug === l.line.slug) ? ' و بخشی از آن در سبد شماست' : ''}.${held ? ' قسمتی از موجودی فعلا برای خریدار دیگری نگه داشته شده.' : ''}`;
 }
 
@@ -72,14 +72,15 @@ function order(form, onAdd) {
     if (big.value.trim()) {
       const n = readAmount(big.value), g = Math.round(n * UNIT[form.unit.value] / 10) * 10;
       if (Number.isNaN(n)) return { problem: 'وزن را با عدد بنویسید، مثلا ۷۵ یا ۲٫۵.', at: big };
-      if (g && g < MIN_WEIGHT) return { problem: `کمترین وزن سفارش ${weight(MIN_WEIGHT)} است. برای مقدار کمتر، بسته کوچک انتخاب کنید.`, at: big };
+      if (g && g < BAG) return { problem: `سفارش وزنی از ${weight(BAG)} شروع می‌شود. برای کمتر از آن، بسته کوچک انتخاب کنید.`, at: big, offer: [BAG] };
       if (g > 1e9) return { problem: 'این وزن بیشتر از حد سفارش آنلاین است.', at: big };
+      if (g % BAG) return { problem: 'سفارش وزنی با کیسه کامل ۵۰ کیلویی ارسال می‌شود.', at: big, offer: [Math.floor(g / BAG) * BAG, Math.ceil(g / BAG) * BAG] };
       if (g) out.push({ slug, kind: 'weight', g });
     }
     return { out };
   };
   const draw = () => {
-    const { out, problem, at } = read();
+    const { out, problem, at, offer = [] } = read();
     for (const i of $$('input:not([type=radio])', form)) i.setAttribute('aria-invalid', i === at);
     for (const li of $$('[data-pack]', form)) li.classList.toggle('on', !!out?.some(l => l.pack === +li.dataset.pack));
     big.closest('li').classList.toggle('on', !!out?.some(l => l.kind === 'weight'));
@@ -91,13 +92,9 @@ function order(form, onAdd) {
     const g = q?.lines.filter(l => isWeightPriced(l.line)).reduce((s, l) => s + l.grams, 0) ?? 0;
     for (const t of $$('[data-tier]', form.closest('[data-product]') ?? form)) t.classList.toggle('on', g > 0 && t.dataset.tier === tierOf(g));
     msg.className = 'msg'; msg.textContent = '';
-    if (problem || short) { msg.classList.add('bad'); msg.textContent = problem ?? short; }
+    if (problem || short) { msg.classList.add('bad'); msg.innerHTML = `<span>${problem ?? short}</span>${offer.map(o => ` <button type="button" data-set="${o}">${weight(o)}</button>`).join('')}`; }
     else if (out.length === 1 && out[0].kind === 'weight') {
-      const b = betterStep(product, out[0].g);
-      if (b && !shortage(addLine(lines, { ...out[0], g: b.grams }), slug)) {
-        msg.classList.add('good');
-        msg.innerHTML = `<span>${weight(b.grams)} ${b.saves ? `${toman(b.saves)} ارزان‌تر از این مقدار است` : 'هم همین قیمت است'}.</span> <button type="button" data-set="${b.grams}">${weight(b.grams)} می‌خواهم</button>`;
-      } else if (loadText(q.lines[0].load) !== describe(out[0])) { msg.classList.add('info'); msg.textContent = `بار شما: ${loadText(q.lines[0].load)}`; }
+      if (loadText(q.lines[0].load) !== describe(out[0])) { msg.classList.add('info'); msg.textContent = `بار شما: ${loadText(q.lines[0].load)}`; }
     }
     return !problem && !short && out.length ? out : null;
   };
@@ -246,7 +243,7 @@ function cartPage(root) {
       <aside class="sum"><h2>خلاصه سفارش</h2>${totals(q)}${q.ok ? `<a class="btn y wide" href="${link('checkout')}">ادامه خرید ${ic('arrow-left')}</a><p class="fine">${ic('lock-keyhole')}با ادامه خرید، موجودی ۱۵ دقیقه برای شما نگه داشته می‌شود.</p>` : '<p class="msg bad">برای ادامه، مقدارهای ناموجود را کم کنید.</p>'}<a class="more" href="${link('products')}">افزودن محصول دیگر</a></aside></div>${q.ok ? `<div class="paybar"><div><span>${finalName(shipWay())}</span><strong>${toman(payable(q))}</strong></div><a class="btn y" href="${link('checkout')}">ادامه خرید ${ic('arrow-left')}</a></div>` : ''}`;
   };
   // One press on a weight line moves it by a step that suits its size.
-  const stepOf = g => g >= 1e6 ? 100_000 : g >= 50_000 ? 10_000 : g >= 5_000 ? 1_000 : 500;
+  const stepOf = g => g >= 1e6 ? 100_000 : BAG;
   const change = (li, make, focus) => {
     const key = li.dataset.key, line = lines.find(l => lineKey(l) === key), next = make(line);
     const list = next ? lines.map(l => l === line ? next : l) : lines.filter(l => l !== line);
@@ -258,7 +255,7 @@ function cartPage(root) {
   el.addEventListener('click', e => {
     const li = e.target.closest('[data-key]'), d = +(e.target.closest('[data-step]')?.dataset.step ?? 0);
     if (li && e.target.closest('[data-del]')) change(li, () => null, '.none');
-    else if (li && d) change(li, l => l.kind === 'weight' ? { ...l, g: Math.max(MIN_WEIGHT, l.g + d * stepOf(d < 0 ? l.g - 1 : l.g)) } : { ...l, n: Math.max(1, l.n + d) }, `[data-step="${d}"]`);
+    else if (li && d) change(li, l => l.kind === 'weight' ? { ...l, g: Math.max(BAG, l.g + d * stepOf(d < 0 ? l.g - 1 : l.g)) } : { ...l, n: Math.max(1, l.n + d) }, `[data-step="${d}"]`);
   });
   el.addEventListener('change', e => {
     if (!e.target.matches('[data-count]')) return;

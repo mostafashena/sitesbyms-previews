@@ -24,7 +24,7 @@ export function readAmount(s) {
 export function loadText(load) {
   const parts = load.bags.map(b => packCount(b.w, b.n));
   if (load.packs?.n) parts.push(packCount(load.packs.w, load.packs.n));
-  if (load.loose) parts.push(`${weight(load.loose)} ${load.bags.length ? 'برای کامل شدن وزن' : 'فله'}`);
+  if (load.loose) parts.push(`${weight(load.loose)} برای کامل شدن وزن`);
   return parts.join('، ');
 }
 

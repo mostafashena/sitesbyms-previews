@@ -29,6 +29,7 @@ Product pictures are `assets/img/p/<slug>-<view>.webp`, plus a small `-s` copy. 
 ## Weight rules
 
 - The ordered weight is charged and delivered in full. Bags are picked oldest first by real weight, and any gap is filled from loose stock at the same price per kilo.
+- Loose goods are sold in person and by phone only. Online, an order by weight is a whole number of 50 kg bags; loose stock only makes up for light bags.
 - If loose stock runs out, a bag is opened and its weight moves to loose.
 - Price per kilo changes at 50 kg and 500 kg, counting all bags and kilos of one product in the cart. Small packs have their own price.
 
