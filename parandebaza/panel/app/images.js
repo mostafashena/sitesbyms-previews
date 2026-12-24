@@ -1,5 +1,7 @@
 // Product photos. A reference is either a store picture ("white-millet-mac") or one added in the panel ("up:...").
 // Added photos are made smaller and kept in this browser's IndexedDB; on the real panel they are uploaded to the server.
+import { pictureVersion } from '../../assets/catalog.js';
+
 const root = document.documentElement.dataset.root;
 const urls = new Map(); // reference -> object URL
 const MAX = 1200;
@@ -24,7 +26,7 @@ export const ready = (async () => {
   });
 })().catch(() => {});
 
-export const src = (ref, small = false) => ref?.startsWith('up:') ? urls.get(ref) ?? '' : ref ? `${root}assets/img/p/${ref}${small ? '-s' : ''}.webp` : '';
+export const src = (ref, small = false) => ref?.startsWith('up:') ? urls.get(ref) ?? '' : ref ? `${root}assets/img/p/${ref}${small ? '-s' : ''}.webp?v=${pictureVersion}` : '';
 export const isPack = ref => /-(bag|pack)$/.test(ref ?? ''); // cut-out packs are shown whole, photos fill their frame
 /** Class of a picture's frame. */
 export const fit = ref => !ref || isPack(ref) ? '' : ' fill';
