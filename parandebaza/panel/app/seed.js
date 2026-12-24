@@ -24,13 +24,26 @@ export const homeMade = p => p.kind === 'mix' && !p.brand;
 const grown = catalog.filter(p => !p.brand && !homeMade(p));
 const supplierOf = p => sellers[p.brand ? growers.length + brands.indexOf(p.brand) : Math.floor(grown.findIndex(x => x.slug === p.slug) * growers.length / grown.length)];
 
+/** The store's picture of a pack. Only the shop's own goods have a picture of a small one. */
+const packPhoto = (p, g) => `${p.slug}-${isBag(g) || p.brand ? 'bag' : 'pack'}`;
+/** Gives products saved with the store's earlier pictures the new ones, with the colours that go with them. */
+export function renewPhotos(products) {
+  const old = /-(sack|pouch)$/;
+  for (const p of products) {
+    const c = catalog.find(x => x.slug === p.slug);
+    if (!c || ![...p.gallery, p.loose.photo, ...p.packs.map(k => k.photo)].some(r => old.test(r))) continue;
+    const fresh = r => old.test(r) ? packPhoto(p, r.endsWith('-sack') ? Infinity : 0) : r;
+    p.gallery = [...new Set(p.gallery.map(fresh))]; p.loose.photo = fresh(p.loose.photo); p.tone = c.tone;
+    for (const k of p.packs) k.photo = fresh(k.photo);
+  }
+}
 /** The store's catalogue in the panel's shape. The store has no loose price, so the sample takes 10% over the bag price. Every size, loose stock and wholesale has its own price per kilo. */
 const starter = () => catalog.map((p, i) => {
-  const photos = p.gallery ?? ['sack', 'mac', 'bowl'].map(v => `${p.slug}-${v}`), byBag = p.perKg?.bag ?? 0;
+  const photos = p.gallery ?? ['bag', 'mac', 'bowl'].map(v => `${p.slug}-${v}`), byBag = p.perKg?.bag ?? 0;
   return withCodes({
     slug: p.slug, code: String(101 + i), name: p.name, brand: p.brand ?? '', kind: p.kind, birds: [...p.birds], text: p.text ?? '', use: p.use ?? '', contents: p.contents ?? '', tone: p.tone ?? 'green', active: true, site: true,
     gallery: [...photos], wholesale: p.perKg?.wholesale ?? 0,
-    packs: p.packs.map(k => ({ g: k.g, perKg: k.perKg ?? byBag, code: '', photo: k.photo ?? (p.gallery ? photos[0] : `${p.slug}-${isBag(k.g) ? 'sack' : 'pouch'}`), on: true, site: true })),
+    packs: p.packs.map(k => ({ g: k.g, perKg: k.perKg ?? byBag, code: '', photo: k.photo ?? (p.gallery ? photos[0] : packPhoto(p, k.g)), on: true, site: true })),
     loose: { perKg: p.loose === false ? 0 : Math.round(byBag * 1.1 / 10) * 10, code: '', photo: p.gallery ? photos[1] ?? photos[0] : `${p.slug}-mac`, on: p.loose !== false },
   });
 });

@@ -51,8 +51,8 @@ const routes = [
 ];
 const sections = { in: 'in', out: 'out', move: 'moves', fix: 'fixes', pack: 'packs', back: '' };
 
-/** Three bags of the shop's own products for the sign-in page. */
-const sacks = () => products.filter(p => p.active && !p.brand).map(p => p.gallery[0]).filter(isPack).slice(0, 3);
+/** Three bags of the shop's own products for the sign-in page, each from another category. */
+const sacks = () => products.filter(p => p.active && !p.brand && isPack(p.gallery[0])).filter((p, i, all) => all.findIndex(x => x.kind === p.kind) === i).slice(0, 3).map(p => p.gallery[0]);
 function login() {
   document.title = 'ورود به پنل | پرنده بازا';
   app.className = 'login';

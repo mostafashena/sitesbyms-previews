@@ -4,7 +4,7 @@ import { replay } from './core.js';
 import { allHeld, cartLive, pickAll, siteLine, CART_MS } from './orders-core.js';
 import { figures, freeCell, hasDocs, usedSizes, withCodes, shortages } from './products-core.js';
 import { costs } from './buying-core.js';
-import { seed, madeFrom, warehouses } from './seed.js';
+import { seed, madeFrom, renewPhotos, warehouses } from './seed.js';
 import { allows, whsOf, sees } from './access-core.js';
 import { dropUnused } from './images.js';
 
@@ -39,6 +39,7 @@ function load() {
     save();
     try { OLD.forEach(k => localStorage.removeItem(k)); } catch { /* private mode */ }
   }
+  renewPhotos(state.products);
   share();
 }
 const save = () => box.set(KEY, state);
