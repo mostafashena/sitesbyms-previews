@@ -15,14 +15,14 @@ test('Arabic letters and half spaces do not matter', () => {
   assert.equal(names('تخم گذار')[0], 'gohardaneh-layer');
 });
 test('a brand finds all its products', () => {
-  assert.equal(names('گوهردانه').length, 5); assert.equal(names('سحرآمیز').length, 2); assert.equal(names('4pet')[0], 'cat-food-4pet');
+  assert.equal(names('گوهردانه').length, 10); assert.equal(names('سحرآمیز').length, 2); assert.equal(names('سپهر').length, 7); assert.equal(names('4pet')[0], 'cat-food-4pet');
 });
 test('nothing typed gives everything, nonsense gives nothing', () => {
   assert.equal(names('').length, products.length); assert.equal(names('زرافه').length, 0);
 });
 test('one product is found among 500', () => {
   const many = Array.from({ length: 500 }, (_, i) => ({ ...products[i % products.length], slug: `x${i}`, name: `${products[i % products.length].name} نمونه ${i}` }));
-  assert.equal(names('ارزن نمونه 349', many)[0], 'x349');
+  assert.equal(names('ارزن نمونه 330', many)[0], 'x330');
   const t = performance.now(); for (let i = 0; i < 100; i++) search(many, 'ارزن خارجی');
   assert.ok(performance.now() - t < 1000);
 });

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bySlug, products as all29, isBulk, BAG } from '../../assets/catalog.js';
+import { bySlug, products as all, isBulk, BAG } from '../../assets/catalog.js';
 import * as E from '../../assets/engine.js';
 import * as F from '../../assets/format.js';
 
-const products = all29.filter(isBulk);
+const products = all.filter(isBulk);
 const w = (slug, g) => ({ slug, kind: 'weight', g });
 const p = (slug, pack, n) => ({ slug, kind: 'pack', pack, n });
 const q = (...l) => E.quoteCart(l, bySlug);
@@ -63,7 +63,7 @@ test('every order of full bags in stock is delivered exactly', () => {
   }
 });
 test('goods sold only in the maker\'s packs have no order by weight', () => {
-  const sealed = all29.filter(p => !isBulk(p));
+  const sealed = all.filter(p => !isBulk(p));
   assert.ok(sealed.length);
   for (const pr of sealed) {
     assert.deepEqual(E.cleanLines([w(pr.slug, BAG)], bySlug), []);

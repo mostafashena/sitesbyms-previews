@@ -64,7 +64,7 @@ export const home = c => `
 </div></section>
 <section class="range"><div class="wrap">
   <div class="head"><h2>محصولات</h2><a class="more" href="${href('products', c)}">همه محصولات ${ic('arrow-left')}</a></div>
-  <div class="grid">${['pigeon-mix', 'foreign-millet', 'gohardaneh-layer', 'cockatiel-mix', 'corn', 'sehramiz-pigeon', 'hemp-seed', 'gohardaneh-starter'].map(s => card(c, bySlug[s])).join('')}</div>
+  <div class="grid">${['pigeon-mix', 'foreign-millet', 'gohardaneh-layer', 'cockatiel-mix', 'corn', 'sehramiz-pigeon', 'hemp-seed', 'sunflower-canadian'].map(s => card(c, bySlug[s])).join('')}</div>
 </div></section>
 <section class="whole" id="wholesale"><div class="wrap">
   <img src="${c.root}assets/img/pallet.webp?v=2" alt="پالت کیسه‌های پرنده بازا" width="1100" height="900" loading="lazy">

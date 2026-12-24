@@ -1,4 +1,4 @@
-// Product names come from the client's own list (2026-12-23). Prices (toman per kilo) are near the market prices found online or
+// Product names come from the client's own lists (2026-12-23 and 2026-12-24). Prices (toman per kilo) are near the market prices found online or
 // estimated from them; see the project's catalog/products.md for sources. Prices, pack sizes, stock and texts wait for the client. Weights are whole grams everywhere, so sums never pick up rounding errors.
 
 export const BAG = 50_000;         // declared weight of a full bag
@@ -30,36 +30,65 @@ export const products = [
     stock: { bags: [[50_000, 18], [49_000, 2], [50_000, 420]], loose: 64_000, packs: small } },
   bulk('iranian-millet', 'ارزن ایرانی', 'millet', 'cream', ['budgie', 'pigeon'], 'budgie', 124_000, birdPacks, [430, 10], 'مرغ عشق، فنچ و کبوتر', 'ارزن داخلی برای مصرف روزانه و ساختن مخلوط دلخواه.'),
   bulk('gonabad-millet', 'ارزن گناباد', 'millet', 'green', ['budgie', 'pigeon'], 'budgies', 128_000, birdPacks, [160, 4], 'مرغ عشق، فنچ و کبوتر', 'ارزن منطقه گناباد، برای کسانی که این ارزن را به اسم می‌شناسند.'),
+  bulk('shirazi-millet', 'ارزن شیرازی', 'millet', 'cream', ['budgie', 'pigeon'], 'budgie', 126_000, birdPacks, [90], 'مرغ عشق، فنچ و کبوتر', 'ارزن شیراز برای مصرف روزانه پرندگان کوچک.'),
+  bulk('arak-millet', 'ارزن توقی اراک', 'millet', 'green', ['canary', 'budgie'], 'canary', 134_000, birdPacks, [70], 'قناری، فنچ و مرغ عشق', 'ارزن اراک برای پرندگان کوچک.'),
 
   bulk('pigeon-mix', 'مخلوط کبوتری دستی', 'mix', 'yellow', ['pigeon'], 'pigeon', 104_000, farmPacks, [140, 6], 'کبوتر', 'مخلوط دانه برای کبوتر که در پرنده بازا آماده می‌شود.', { contents: 'مخلوط دانه‌ها' }),
   bulk('pigeon-wheat-mix', 'مخلوط کبوتری با گندم', 'mix', 'cream', ['pigeon'], 'pigeon2', 92_000, farmPacks, [120, 4], 'کبوتر', 'مخلوط کبوتر با سهم گندم، انتخابی اقتصادی‌تر برای کبوترخانه.', { contents: 'مخلوط دانه‌ها و گندم' }),
   bulk('cockatiel-mix', 'مخلوط عروس دستی', 'mix', 'cream', ['cockatiel'], 'cockatiel', 156_000, birdPacks, [70], 'عروس هلندی', 'مخلوط دانه برای عروس هلندی که در پرنده بازا آماده می‌شود.', { contents: 'مخلوط دانه‌ها' }),
-  bulk('eight-nut-mix', 'مخلوط ۸ مغز ویژه', 'mix', 'yellow', ['cockatiel'], 'cockatiel2', 320_000, birdPacks, [24], 'عروس هلندی', 'هشت نوع مغز و دانه در یک مخلوط ویژه.', { contents: 'هشت نوع مغز و دانه' }),
+  bulk('eight-nut-mix', 'مخلوط کبوتر ۸ مغز', 'mix', 'yellow', ['pigeon'], 'pigeon', 190_000, farmPacks, [40], 'کبوتر', 'هشت نوع مغز و دانه در یک مخلوط ویژه کبوتر.', { contents: 'هشت نوع مغز و دانه' }),
   sealed('sehramiz-pigeon', 'مخلوط سحرآمیز کبوتری', 'mix', 'yellow', ['pigeon'], 'pigeon', 125_000, [[15_000, 60]], 'سحرآمیز', 'کبوتر', 'مخلوط آماده کبوتر از برند سحرآمیز، در بسته ۱۵ کیلویی.', 'مخلوط دانه‌ها'),
   sealed('sehramiz-cockatiel', 'مخلوط سحرآمیز عروس', 'mix', 'cream', ['cockatiel'], 'cockatiel', 190_000, [[5_000, 48]], 'سحرآمیز', 'عروس هلندی و طوطی‌سانان', 'مخلوط آماده عروس هلندی از برند سحرآمیز، در بسته ۵ کیلویی.', 'مخلوط دانه‌ها'),
+  sealed('sepehr-pigeon-special', 'مخلوط کبوتر ویژه سپهردانه', 'mix', 'cream', ['pigeon'], 'pigeon2', 118_000, [[25_000, 40]], 'سپهردانه', 'کبوتر', 'مخلوط ویژه کبوتر از برند سپهردانه، در کیسه ۲۵ کیلویی.', 'مخلوط دانه‌ها'),
+  sealed('sepehr-pigeon-medicated', 'مخلوط کبوتر دارویی سپهردانه', 'mix', 'yellow', ['pigeon'], 'pigeon', 130_000, [[25_000, 24]], 'سپهردانه', 'کبوتر', 'مخلوط دارویی کبوتر از برند سپهردانه، در کیسه ۲۵ کیلویی.', 'مخلوط دانه‌ها، طبق برچسب کیسه'),
+  sealed('sepehr-pigeon', 'مخلوط کبوتر سپهردانه', 'mix', 'yellow', ['pigeon'], 'pigeon2', 122_000, [[10_000, 60]], 'سپهردانه', 'کبوتر', 'مخلوط کبوتر از برند سپهردانه، در بسته ۱۰ کیلویی.', 'مخلوط دانه‌ها'),
+  sealed('sepehr-cockatiel-special', 'مخلوط عروس ویژه سپهردانه', 'mix', 'cream', ['cockatiel'], 'cockatiel', 165_000, [[25_000, 20]], 'سپهردانه', 'عروس هلندی', 'مخلوط ویژه عروس هلندی از برند سپهردانه، در کیسه ۲۵ کیلویی.', 'مخلوط دانه‌ها'),
+  sealed('sepehr-cockatiel', 'مخلوط عروس سپهردانه', 'mix', 'cream', ['cockatiel'], 'cockatiel2', 195_000, [[1_000, 120]], 'سپهردانه', 'عروس هلندی', 'مخلوط عروس هلندی از برند سپهردانه، در بسته ۱ کیلویی.', 'مخلوط دانه‌ها'),
+  sealed('sepehr-canary', 'مخلوط قناری سپهردانه', 'mix', 'yellow', ['canary'], 'canary', 280_000, [[1_000, 110]], 'سپهردانه', 'قناری', 'مخلوط قناری از برند سپهردانه، در بسته ۱ کیلویی.', 'مخلوط دانه‌ها'),
 
   bulk('gohardaneh-starter', 'استارتر جوجه گوهردانه', 'feed', 'yellow', ['broiler'], 'chick', 84_000, bagOnly, [172, 8], 'جوجه، روزهای اول', 'خوراک آغازین جوجه از برند گوهردانه، در کیسه ۵۰ کیلویی.', { brand: 'گوهردانه', loose: false, contents: 'خوراک آماده' }),
   bulk('gohardaneh-prestarter', 'پیش‌دان گوهردانه', 'feed', 'cream', ['broiler'], 'chick', 80_000, bagOnly, [96], 'جوجه، پیش از دوره رشد', 'پیش‌دان گوهردانه برای شروع دوره پرورش.', { brand: 'گوهردانه', loose: false, contents: 'خوراک آماده' }),
-  bulk('gohardaneh-grower', 'رشد گوهردانه', 'feed', 'cream', ['broiler'], 'broiler', 75_000, bagOnly, [240, 6], 'مرغ گوشتی، دوره رشد', 'خوراک دوره رشد از برند گوهردانه.', { brand: 'گوهردانه', loose: false, contents: 'خوراک آماده' }),
-  bulk('gohardaneh-finisher', 'پس‌دان گوهردانه', 'feed', 'yellow', ['broiler'], 'broiler', 73_000, bagOnly, [396, 14], 'مرغ گوشتی، دوره پایانی', 'خوراک پایان دوره پرورش از برند گوهردانه.', { brand: 'گوهردانه', loose: false, contents: 'خوراک آماده' }),
   { ...bulk('gohardaneh-layer', 'غذای مرغ تخم‌گذار گوهردانه', 'feed', 'yellow', ['layer'], 'layer', 78_000, bagOnly, [0], 'مرغ تخم‌گذار', 'خوراک دوره تخم‌گذاری، از چند مرغ خانگی تا سالن پرورش.', { brand: 'گوهردانه', loose: false, contents: 'خوراک آماده' }),
     stock: { bags: [[50_000, 14], [49_000, 1]], loose: 52_000, packs: {} } },
+  bulk('gohardaneh-grower', 'رشد تخم‌گذار گوهردانه', 'feed', 'cream', ['layer'], 'hens', 75_000, bagOnly, [240, 6], 'نیمچه تخم‌گذار، دوره رشد', 'خوراک دوره رشد مرغ تخم‌گذار از برند گوهردانه.', { brand: 'گوهردانه', loose: false, contents: 'خوراک آماده' }),
+  bulk('gohardaneh-finisher', 'پس‌دان گوهردانه', 'feed', 'yellow', ['broiler'], 'broiler', 73_000, bagOnly, [396, 14], 'مرغ گوشتی، دوره پایانی', 'خوراک پایان دوره پرورش از برند گوهردانه.', { brand: 'گوهردانه', loose: false, contents: 'خوراک آماده' }),
+  bulk('avizheh-starter', 'استارتر آویژه گوهردانه', 'feed', 'cream', ['broiler'], 'chick', 86_000, bagOnly, [110], 'جوجه، روزهای اول', 'استارتر جوجه، خوراک آویژه گوهردانه.', { brand: 'گوهردانه', loose: false, contents: 'خوراک آماده' }),
+  bulk('avizheh-prestarter', 'پیش‌دان آویژه گوهردانه', 'feed', 'yellow', ['broiler'], 'chick', 82_000, bagOnly, [90], 'جوجه، پیش از دوره رشد', 'پیش‌دان، خوراک آویژه گوهردانه.', { brand: 'گوهردانه', loose: false, contents: 'خوراک آماده' }),
+  bulk('avizheh-layer', 'غذای مرغ تخم‌گذار آویژه گوهردانه', 'feed', 'cream', ['layer'], 'layer', 80_000, bagOnly, [140], 'مرغ تخم‌گذار', 'خوراک دوره تخم‌گذاری، خوراک آویژه گوهردانه.', { brand: 'گوهردانه', loose: false, contents: 'خوراک آماده' }),
+  bulk('avizheh-grower', 'رشد تخم‌گذار آویژه گوهردانه', 'feed', 'yellow', ['layer'], 'hens', 77_000, bagOnly, [80], 'نیمچه تخم‌گذار، دوره رشد', 'خوراک دوره رشد مرغ تخم‌گذار، خوراک آویژه گوهردانه.', { brand: 'گوهردانه', loose: false, contents: 'خوراک آماده' }),
+  bulk('avizheh-finisher', 'پس‌دان آویژه گوهردانه', 'feed', 'cream', ['broiler'], 'broiler', 75_000, bagOnly, [160], 'مرغ گوشتی، دوره پایانی', 'پس‌دان، خوراک آویژه گوهردانه.', { brand: 'گوهردانه', loose: false, contents: 'خوراک آماده' }),
+  sealed('sepehr-poultry', 'خوراک مرغ ویژه سپهردانه', 'feed', 'yellow', ['layer'], 'layer', 88_000, [[25_000, 50]], 'سپهردانه', 'مرغ خانگی', 'خوراک ویژه مرغ از برند سپهردانه، در کیسه ۲۵ کیلویی.', 'خوراک آماده'),
 
   bulk('sardari-wheat', 'گندم سرداری کرمانشاه (خوراکی)', 'grain', 'cream', ['layer', 'pigeon'], 'hens', 78_000, farmPacks, [260, 8], 'خوراکی، مرغ و کبوتر', 'گندم سرداری از کرمانشاه، با کیفیت خوراکی.'),
-  bulk('wheat-grade-2', 'گندم درجه ۲', 'grain', 'green', ['layer', 'pigeon'], 'hens', 58_000, farmPacks, [380, 12], 'مرغ، خروس و کبوتر', 'گندم اقتصادی برای خوراک مرغ و پرندگان.'),
-  bulk('fine-wheat', 'نرمه گندم', 'grain', 'green', ['layer', 'broiler'], 'hens', 52_000, farmPacks, [210], 'مرغ و جوجه', 'گندم ریز، برای مخلوط کردن با خوراک مرغ و جوجه.'),
-  bulk('corn', 'ذرت سالم', 'grain', 'cream', ['layer', 'pigeon'], 'hens', 76_000, farmPacks, [320, 10], 'مرغ، خروس و کبوتر', 'دانه کامل ذرت برای مرغ و کبوترهای درشت.'),
-  bulk('cracked-corn', 'ذرت بلغور', 'grain', 'cream', ['layer', 'broiler', 'pigeon'], 'hens', 78_000, farmPacks, [210], 'مرغ، جوجه و کبوتر', 'ذرت خردشده که مرغ، جوجه و کبوتر راحت‌تر برمی‌دارند.'),
-  bulk('milo', 'مایلو', 'grain', 'green', ['pigeon', 'layer'], 'pigeon2', 86_000, farmPacks, [130, 2], 'کبوتر و مرغ', 'دانه گرد ذرت خوشه‌ای برای کبوتر و مرغ.', { contents: 'ذرت خوشه‌ای' }),
+  bulk('dryland-wheat', 'گندم دیم', 'grain', 'green', ['layer', 'pigeon'], 'hens', 68_000, farmPacks, [240], 'مرغ، خروس و کبوتر', 'گندم کشت دیم برای مرغ و کبوتر.'),
+  bulk('irrigated-wheat', 'گندم آبی', 'grain', 'green', ['layer', 'pigeon'], 'hens', 64_000, farmPacks, [260], 'مرغ، خروس و کبوتر', 'گندم کشت آبی برای مرغ و کبوتر.'),
+  bulk('wheat-grade-2', 'گندم درجه ۲', 'grain', 'cream', ['layer', 'pigeon'], 'hens', 58_000, farmPacks, [380, 12], 'مرغ، خروس و کبوتر', 'گندم اقتصادی برای خوراک مرغ و پرندگان.'),
+  bulk('fine-wheat', 'نرمه گندم', 'grain', 'cream', ['layer', 'broiler'], 'hens', 52_000, farmPacks, [210], 'مرغ و جوجه', 'گندم ریز، برای مخلوط کردن با خوراک مرغ و جوجه.'),
+  bulk('corn', 'ذرت سالم', 'grain', 'green', ['layer', 'pigeon'], 'hens', 76_000, farmPacks, [320, 10], 'مرغ، خروس و کبوتر', 'دانه کامل ذرت برای مرغ و کبوترهای درشت.'),
+  bulk('cracked-corn', 'ذرت بلغور', 'grain', 'green', ['layer', 'broiler', 'pigeon'], 'hens', 78_000, farmPacks, [210], 'مرغ، جوجه و کبوتر', 'ذرت خردشده که مرغ، جوجه و کبوتر راحت‌تر برمی‌دارند.'),
+  bulk('milo', 'مایلو', 'grain', 'cream', ['pigeon', 'layer'], 'pigeon2', 86_000, farmPacks, [130, 2], 'کبوتر و مرغ', 'دانه گرد ذرت خوشه‌ای برای کبوتر و مرغ.', { contents: 'ذرت خوشه‌ای' }),
+  bulk('barley', 'جو', 'grain', 'cream', ['layer', 'pigeon'], 'hens', 58_000, farmPacks, [220], 'مرغ، خروس و کبوتر', 'جو کامل برای مرغ و مخلوط کبوتر.'),
 
   bulk('hemp-seed', 'شاهدانه', 'seed', 'cream', ['pigeon', 'cockatiel', 'budgie'], 'cockatiel2', 340_000, birdPacks, [32], 'کبوتر و پرندگان زینتی', 'دانه روغنی و پرانرژی، برای مقدار کم در کنار دانه‌های دیگر.'),
   bulk('safflower', 'کافشه', 'seed', 'yellow', ['pigeon', 'cockatiel'], 'pigeon', 98_000, birdPacks, [64], 'کبوتر و عروس هلندی', 'دانه گلرنگ، سفید و روغنی، برای کبوتر و عروس هلندی.', { contents: 'دانه گلرنگ' }),
   bulk('broom-seed', 'تخم جارو', 'seed', 'cream', ['pigeon', 'budgie'], 'pigeon2', 92_000, birdPacks, [58], 'کبوتر و پرندگان زینتی', 'دانه ریز برای تنوع دادن به مخلوط پرندگان.'),
+  bulk('flax', 'کتان', 'seed', 'yellow', ['canary', 'budgie', 'pigeon'], 'canary', 142_000, birdPacks, [46], 'قناری، مرغ عشق و کبوتر', 'دانه روغنی کتان، برای مقدار کم در مخلوط پرندگان.', { contents: 'بذر کتان' }),
   bulk('qara-mash', 'قره ماش', 'seed', 'yellow', ['pigeon'], 'pigeon', 176_000, farmPacks, [44], 'کبوتر', 'ماش سیاه، دانه‌ای پرطرفدار در مخلوط کبوتر.', { contents: 'ماش سیاه' }),
   bulk('bitter-vetch', 'گاودانه', 'seed', 'yellow', ['pigeon'], 'pigeon2', 182_000, farmPacks, [52], 'کبوتر', 'دانه‌ای پرانرژی از خانواده حبوبات، برای مقدار کم در مخلوط کبوتر.'),
   bulk('malek', 'ملک', 'seed', 'cream', ['pigeon'], 'pigeon', 182_000, farmPacks, [36], 'کبوتر', 'در بازار دان کبوتر، گاودانه را ملک هم می‌گویند. دانه‌ای پرانرژی، برای مقدار کم در مخلوط.', { contents: 'دانه ملک' }),
   bulk('lentil', 'عدس', 'seed', 'cream', ['pigeon'], 'pigeon2', 190_000, farmPacks, [40], 'کبوتر', 'عدس برای تکمیل مخلوط کبوتر.'),
   bulk('black-chickpea', 'نخود سیاه', 'seed', 'yellow', ['pigeon'], 'pigeon', 170_000, farmPacks, [38], 'کبوتر', 'نخود ریز و تیره برای مخلوط کبوترهای درشت.'),
+
+  bulk('sunflower-oil', 'تخمه ریز روغنی', 'sunflower', 'yellow', ['cockatiel', 'pigeon'], 'cockatiel', 112_000, birdPacks, [70], 'عروس هلندی و کبوتر', 'تخمه ریز و روغنی آفتابگردان.', { contents: 'تخمه آفتابگردان' }),
+  bulk('sunflower-canadian', 'تخمه کانادایی بی‌نظیر', 'sunflower', 'green', ['cockatiel'], 'cockatiel2', 265_000, birdPacks, [34], 'عروس هلندی و طوطی‌سانان', 'تخمه کانادایی درشت، با نام بی‌نظیر.', { contents: 'تخمه آفتابگردان' }),
+  bulk('sunflower-shirazi', 'تخمه شیرازی', 'sunflower', 'cream', ['cockatiel'], 'cockatiel', 215_000, birdPacks, [36], 'عروس هلندی و طوطی‌سانان', 'تخمه آفتابگردان شیرازی.', { contents: 'تخمه آفتابگردان' }),
+  bulk('sunflower-white', 'تخمه سفید', 'sunflower', 'green', ['cockatiel'], 'cockatiel2', 235_000, birdPacks, [30], 'عروس هلندی و طوطی‌سانان', 'تخمه سفید آفتابگردان.', { contents: 'تخمه آفتابگردان' }),
+  bulk('sunflower-mixed', 'تخمه درهم', 'sunflower', 'yellow', ['cockatiel', 'pigeon'], 'cockatiel', 155_000, birdPacks, [44], 'عروس هلندی و کبوتر', 'تخمه آفتابگردان درهم، در اندازه‌های گوناگون.', { contents: 'تخمه آفتابگردان' }),
+  bulk('sunflower-s300', 'تخمه S300 پوست نازک', 'sunflower', 'cream', ['cockatiel'], 'cockatiel2', 285_000, birdPacks, [28], 'عروس هلندی و طوطی‌سانان', 'تخمه آفتابگردان S300 با پوست نازک.', { contents: 'تخمه آفتابگردان' }),
+
+  // worms are sold in small packs only
+  sealed('mealworm', 'میل ورم', 'worm', 'green', ['layer', 'canary'], 'hens', 950_000, [[200, 60], [500, 40], [1_000, 20]], undefined, 'مرغ و پرندگان حشره‌خوار', 'کرم میل ورم، خوراک پروتئینی پرندگان.', 'میل ورم'),
+  sealed('larvae', 'کرم لارو', 'worm', 'cream', ['layer'], 'layer', 650_000, [[200, 60], [500, 40], [1_000, 20]], undefined, 'مرغ و پرندگان حشره‌خوار', 'لارو حشرات، خوراک پروتئینی پرندگان.', 'لارو حشرات'),
 
   sealed('cat-food-4pet', 'غذای گربه 4pet', 'pet', 'yellow', ['cat'], 'cat', 450_000, [[500, 90], [1_000, 80], [3_000, 24]], '4pet', 'گربه بالغ', 'غذای خشک گربه از برند فورپت (4pet).', 'غذای خشک گربه'),
 ];
@@ -76,18 +105,19 @@ export const delivery = {
 };
 
 // kinds: the picture is the bowl of the product named in `kindShots`
-export const kinds = { millet: 'ارزن', mix: 'مخلوط پرندگان', feed: 'خوراک مرغ و جوجه', grain: 'گندم و ذرت', seed: 'دانه و حبوبات', pet: 'غذای گربه' };
-export const kindShots = { millet: 'foreign-millet', mix: 'pigeon-mix', feed: 'gohardaneh-layer', grain: 'corn', seed: 'black-chickpea', pet: 'cat-food-4pet' };
+export const kinds = { millet: 'ارزن', mix: 'مخلوط پرندگان', feed: 'خوراک مرغ و جوجه', grain: 'گندم و ذرت', seed: 'دانه و حبوبات', sunflower: 'تخمه آفتابگردان', worm: 'کرم و لارو', pet: 'غذای گربه' };
+export const kindShots = { millet: 'foreign-millet', mix: 'pigeon-mix', feed: 'gohardaneh-layer', grain: 'corn', seed: 'black-chickpea', sunflower: 'sunflower-canadian', worm: 'mealworm', pet: 'cat-food-4pet' };
 // photo: the picture on the home page; at: which part of it to keep when it is cropped
 export const birds = {
   pigeon: { name: 'کبوتر', photo: 'pigeon', at: '40% 20%' },
   layer: { name: 'مرغ تخم‌گذار', photo: 'layer', at: '60% 30%' },
   cockatiel: { name: 'عروس هلندی', photo: 'cockatiel', at: '70% 30%' },
   budgie: { name: 'مرغ عشق و فنچ', photo: 'budgie', at: '30% 60%' },
+  canary: { name: 'قناری', photo: 'canary', at: '40% 40%' },
   broiler: { name: 'جوجه و مرغ گوشتی', photo: 'broiler', at: '68% 30%' },
   cat: { name: 'گربه', photo: 'cat', at: '50% 35%' },
 };
-export const sizes = { small: ['تا ۱ کیلو', g => g <= 1_000], mid: ['۳ تا ۱۵ کیلو', g => g > 1_000 && g < BAG], bag: ['کیسه ۵۰ کیلویی', g => g === BAG] };
+export const sizes = { small: ['تا ۱ کیلو', g => g <= 1_000], mid: ['۳ تا ۲۵ کیلو', g => g > 1_000 && g < BAG], bag: ['کیسه ۵۰ کیلویی', g => g === BAG] };
 
 export const bySlug = Object.fromEntries(products.map(p => [p.slug, p]));
 
@@ -99,6 +129,7 @@ export const credits = [
   ['عروس هلندی از نزدیک', 'michellehurwitz', 'https://www.flickr.com/photos/gypsygirl09/3412019221'],
   ['دو عروس هلندی روی شاخه', 'Suvcon', 'https://www.flickr.com/photos/qiaoke/4496124728'],
   ['گربه نارنجی', 'Monica R.', 'https://www.flickr.com/photos/monica_r/9372235876'],
+  ['قناری', 'Maja Dumat', 'https://www.flickr.com/photos/blumenbiene/4351188648'],
   ['دو کبوتر', 'Steve Browne & John Verkleir', 'https://www.flickr.com/photos/proxyindian/5159262674'],
   ['کبوتر روی چمن', 'Jade Craven', 'https://www.flickr.com/photos/cravenjade/21845763029'],
   ['مرغ تخم‌گذار', 'GalgenTX', 'https://www.flickr.com/photos/galgentx/9035506747'],
