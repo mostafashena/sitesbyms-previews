@@ -1,7 +1,7 @@
-// The one way to choose goods, in every form: a search box for name, code or pack size, the categories, one filter, and each product with its packs.
+// The one way to choose goods, in every form: a search box for name, code or pack size, the categories, two filters, and each product with its packs.
 import { products, bySlug, docs, freeNow, kinds, birds, warehouses } from './data.js';
 import { cellGrams, countOf, LOOSE } from './core.js';
-import { searchProducts, popular } from './products-core.js';
+import { searchProducts, popular, brandsOf, ofBrand } from './products-core.js';
 import { ic, chips, select, kilo, num, fa, weight, pic, esc, DAY } from './ui.js';
 
 const SHOWN = 40;
@@ -14,14 +14,16 @@ let shown = 0;
  * o.loose names the loose choice, o.first() are groups [title, slugs] that come before the others, o.open keeps the results on the page.
  */
 export function goodsPicker(el, o) {
-  const sizes = o.sizes ?? packsOn; let kind = '', bird = '', found = [], at = 0;
+  const sizes = o.sizes ?? packsOn; let kind = '', bird = '', brand = '';
+  const brands = brandsOf(products);
+  let found = [], at = 0;
   el.className = `picker${o.open ? ' open' : ''}`;
-  el.innerHTML = `<div class="pickbar"><label class="searchbox">${ic('search')}<input type="search" placeholder="نام، کد یا وزن، مثل: شاهدانه ۵۰۰" aria-label="جست‌وجوی کالا با نام، کد یا وزن" autocomplete="off" data-search></label>${select('data-bird aria-label="مناسب برای"', [['', 'برای همه'], ...Object.entries(birds).map(([k, n]) => [k, esc(n)])], '')}</div>${chips('goodskind', 'دسته', [['', 'همه'], ...Object.entries(kinds).map(([k, n]) => [k, esc(n)])], '')}<div class="hits"${o.open ? '' : ' hidden'}><ul></ul></div>`;
+  el.innerHTML = `<div class="pickbar"><label class="searchbox">${ic('search')}<input type="search" placeholder="نام، برند، کد یا وزن، مثل: شاهدانه ۵۰۰" aria-label="جست‌وجوی کالا با نام، کد یا وزن" autocomplete="off" data-search></label>${select('data-bird aria-label="مناسب برای"', [['', 'برای همه'], ...Object.entries(birds).map(([k, n]) => [k, esc(n)])], '')}${brands.length ? select('data-brand aria-label="برند"', [['', 'همه برندها'], ['-', 'بدون برند'], ...brands.map(b => [esc(b), esc(b)])], '') : ''}</div>${chips('goodskind', 'دسته', [['', 'همه'], ...Object.entries(kinds).map(([k, n]) => [k, esc(n)])], '')}<div class="hits"${o.open ? '' : ' hidden'}><ul></ul></div>`;
   const input = el.querySelector('[data-search]'), box = el.querySelector('.hits'), ul = box.firstChild;
   const best = popular(docs(), { from: Date.now() - 30 * DAY }).slice(0, 12);
 
   const draw = () => {
-    const pool = products.filter(p => p.active && (!kind || p.kind === kind) && (!bird || p.birds.includes(bird))), ok = new Set(pool.map(p => p.slug)), heads = new Map();
+    const pool = products.filter(p => p.active && (!kind || p.kind === kind) && (!bird || p.birds.includes(bird)) && ofBrand(p, brand)), ok = new Set(pool.map(p => p.slug)), heads = new Map();
     if (input.value.trim()) found = searchProducts(pool, input.value, kinds, birds);
     else {
       const used = new Set(); found = [];
@@ -55,7 +57,7 @@ export function goodsPicker(el, o) {
   box.onmousedown = e => e.preventDefault();
   el.onclick = e => { const b = e.target.closest('[data-slug]'); if (!b) return; e.stopPropagation(); const hit = found.find(x => x.p.slug === b.dataset.slug); take(b.dataset.slug, b.dataset.size === undefined ? hit?.size ?? sizes(bySlug[b.dataset.slug])[0] : Number(b.dataset.size)); };
   el.oninput = e => { e.stopPropagation(); if (e.target === input) { at = 0; if (box.hidden) show(true); else draw(); } };
-  el.onchange = e => { e.stopPropagation(); if (e.target.name === 'goodskind') kind = e.target.value; else if (e.target.matches('[data-bird]')) bird = e.target.value; else return; at = 0; if (box.hidden) show(true); else draw(); };
+  el.onchange = e => { e.stopPropagation(); if (e.target.name === 'goodskind') kind = e.target.value; else if (e.target.matches('[data-bird]')) bird = e.target.value; else if (e.target.matches('[data-brand]')) brand = e.target.value; else return; at = 0; if (box.hidden) show(true); else draw(); };
   el.onkeydown = e => {
     if (e.target !== input) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (box.hidden) show(true); else move(e.key === 'ArrowDown' ? 1 : -1); }

@@ -4,7 +4,7 @@ import { lastBuy } from './buying-core.js';
 import { priceRows, marginText, editPrices } from './prices.js';
 import { startStock } from './stock-forms.js';
 import { onRoad, gramsOf, LOOSE } from './core.js';
-import { transactions, kindOf, searchProducts } from './products-core.js';
+import { transactions, kindOf, searchProducts, brandsOf, ofBrand } from './products-core.js';
 import { src, fit } from './images.js';
 import { copyProduct } from './product-form.js';
 import { editNames } from './names.js';
@@ -24,19 +24,21 @@ export const productCell = p => mainCell(esc(p.name), under(p), `products/${p.sl
 
 const view = {};
 let picked = null; // the slugs chosen for a change of many products, or null when nothing is being chosen
+/** The brand filter, or nothing while no product has a brand. */
+export const brandFilter = () => { const all = brandsOf(products); return all.length ? [['brand', 'برند', [['', 'همه برندها'], ['-', 'بدون برند'], ...all.map(b => [esc(b), esc(b)])]]] : []; };
 /** Opens the list on one category, from the dashboard. */
 export const showKind = key => { for (const k in view) delete view[k]; view.kind = key; };
 export const dropPicked = () => { picked = null; };
 export function productList(main) {
   if (!can('products')) picked = null;
   const undo = can('products') && lastBulk();
-  const items = v => searchProducts(products.filter(p => (!v.kind || p.kind === v.kind) && (!v.bird || p.birds.includes(v.bird)) && (!v.show || v.show === (!p.active ? 'off' : p.site ? 'site' : 'hide'))), v.q, kinds, birds).map(x => x.p);
+  const items = v => searchProducts(products.filter(p => (!v.kind || p.kind === v.kind) && (!v.bird || p.birds.includes(v.bird)) && ofBrand(p, v.brand) && (!v.show || v.show === (!p.active ? 'off' : p.site ? 'site' : 'hide'))), v.q, kinds, birds).map(x => x.p);
   const bar = () => { const b = main.querySelector('[data-bar]'); if (!b) return; b.querySelector('b').textContent = picked.size ? `${num(picked.size)} محصول` : 'محصول‌ها را انتخاب کنید'; b.querySelectorAll('[data-do]').forEach(x => { x.disabled = !picked.size; }); };
   const draw = listPage(main, {
     top: undo ? `<div class="notice">${ic('check')}قیمت ${num(undo.count)} محصول عوض شد.<button type="button" class="link" data-undo>${ic('undo-2')}برگرداندن قیمت‌های قبلی</button></div>` : '',
     view, title: 'محصولات', hint: 'نام، برند، کد یا وزن', cols: [['محصول'], ['بسته‌بندی', 'wide'], ...threeCols, ['وضعیت', 'state']],
     acts: `<button type="button" class="btn soft" data-pricelist>${ic('image')}لیست قیمت</button>` + (can('products') ? `<button type="button" class="btn soft" data-names="kinds">${ic('tag')}دسته‌ها</button><button type="button" class="btn soft" data-names="birds">${ic('pencil')}پرنده و حیوان</button><button type="button" class="btn soft" data-many aria-pressed="${!!picked}">${ic('list-checks')}انتخاب گروهی</button><a class="btn soft" href="#/products/import">${ic('file-spreadsheet')}ورود از اکسل</a><a class="btn green" href="#/products/new">${ic('plus')}محصول تازه</a>` : ''),
-    chips: kindFilter(), selects: [birdFilter(), ['show', 'وضعیت', [['', 'همه وضعیت‌ها'], ['site', 'در سایت'], ['hide', 'پنهان از سایت'], ['off', 'غیرفعال']]]],
+    chips: kindFilter(), selects: [...brandFilter(), birdFilter(), ['show', 'وضعیت', [['', 'همه وضعیت‌ها'], ['site', 'در سایت'], ['hide', 'پنهان از سایت'], ['off', 'غیرفعال']]]],
     items,
     count: all => `${num(all.length)} محصول`,
     row: p => { const f = figuresOf(p.slug, myWhs()).total; return { go: picked ? '' : `products/${p.slug}`, cells: [picked ? `<label class="pickrow"><input type="checkbox" data-pick="${p.slug}"${picked.has(p.slug) ? ' checked' : ''} aria-label="انتخاب ${esc(p.name)}">${mainCell(esc(p.name), under(p), '', pic(p.slug))}</label>` : productCell(p), p.packs.filter(k => k.on).map(k => weight(k.g)).join('، '), ...Object.keys(stocks).map(k => kilo(f[k])), status(p)] }; },
