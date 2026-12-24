@@ -1,11 +1,11 @@
 // Markup used both by the page generator and in the browser.
-import { BAG, birds, kinds, isBulk } from './catalog.js';
+import { BAG, pictureVersion, birds, kinds, isBulk } from './catalog.js';
 import { cost } from './engine.js';
 import { num, toman, packName, packRange } from './format.js';
 import { href, productRoute } from './routes.js';
 
 export const ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-export const shot = (c, slug, kind, small = false) => `${c.root}assets/img/p/${slug}-${kind}${small ? '-s' : ''}.webp`;
+export const shot = (c, slug, kind, small = false) => `${c.root}assets/img/p/${slug}-${kind}${small ? '-s' : ''}.webp?v=${pictureVersion}`;
 /** Picture of one pack: the big bag, or the small pouch. Other makers' goods have only the plain bag. */
 export const packShot = (c, p, bag) => shot(c, p.slug, bag || p.brand ? 'bag' : 'pack', true);
 export const packPrice = (p, k) => cost(k.g, k.perKg ?? p.perKg.bag);
