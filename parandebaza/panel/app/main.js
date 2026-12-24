@@ -14,6 +14,7 @@ import { personList, personPage } from './people.js';
 import { stockPage } from './stock.js';
 import { productList, productPage, dropPicked } from './products.js';
 import { bulkPrices, dropBulk } from './bulk.js';
+import { todayPrices, dropToday } from './today.js';
 import { importPage, dropImport } from './import.js';
 import { priceList, dropPriceList } from './price-list.js';
 import { slip } from './slip.js';
@@ -34,7 +35,7 @@ const list = type => main => docList(main, type), form = type => main => stockFo
 // address -> [title, page, menu item, needed permission]
 const routes = [
   [/^$/, 'داشبورد', dashboard, ''],
-  [/^products$/, 'محصولات', productList, 'products'], [/^products\/prices$/, 'تغییر گروهی قیمت', bulkPrices, 'products', 'products'], [/^products\/import$/, 'ورود محصولات از اکسل', importPage, 'products', 'products'], [/^products\/price-list$/, 'لیست قیمت', priceList, 'products'],
+  [/^products$/, 'محصولات', productList, 'products'], [/^products\/prices$/, 'تغییر گروهی قیمت', bulkPrices, 'products', 'products'], [/^products\/today$/, 'قیمت امروز', todayPrices, 'products', 'products'], [/^products\/import$/, 'ورود محصولات از اکسل', importPage, 'products', 'products'], [/^products\/price-list$/, 'لیست قیمت', priceList, 'products'],
   [/^products\/(new)$/, 'محصول تازه', productForm, 'products', 'products'],
   [/^products\/([\w-]+)\/edit$/, 'ویرایش محصول', productForm, 'products', 'products'], [/^products\/([\w-]+)$/, 'محصول', productPage, 'products'],
   [/^stock(?:\/(low))?$/, 'انبار', stockPage, 'stock'],
@@ -103,7 +104,7 @@ function frame() {
   };
 }
 
-const dropForms = () => { dropDraft(); dropEntry(); dropSale(); dropStockForms(); dropBulk(); dropPicked(); dropImport(); dropPriceList(); };
+const dropForms = () => { dropDraft(); dropEntry(); dropSale(); dropStockForms(); dropBulk(); dropToday(); dropPicked(); dropImport(); dropPriceList(); };
 // From a person's page, which the forms themselves import.
 addEventListener('pb:repeat', e => { const d = e.detail; if (d.type === 'out') copySale(d); else copyEntry(d); location.hash = `#/${d.type}/new`; });
 addEventListener('pb:user', () => { app.className = ''; });

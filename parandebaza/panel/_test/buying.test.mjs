@@ -74,4 +74,6 @@ test('a price changes by percent or by toman per kilo, and is rounded', () => {
   assert.equal(changedPrice(6_120, { g: 200, by: 5, unit: 'pct', round: 100 }), 6_400);
   assert.equal(changedPrice(6_000, { g: 200, by: 1_000, unit: 'toman', round: 1 }), 6_200);
   assert.equal(changedPrice(20_000, { g: 0, by: -10, unit: 'pct', round: 1 }), 18_000);
+  // The other packs of a product follow its main price: 132,000 to 145,200 is ten percent.
+  assert.equal(changedPrice(39_600, { g: 200, by: (145_200 / 132_000 - 1) * 100, unit: 'pct', round: 100 }), 43_600);
 });

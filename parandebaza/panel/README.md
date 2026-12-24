@@ -16,6 +16,7 @@ Persian admin panel as a single static page. No build step and no runtime depend
 | `app/lists.js`, `doc.js` | One list page and one document page for every kind of document |
 | `app/product-form.js`, `entry-form.js`, `sale-form.js`, `stock-forms.js`, `prepare.js`, `amend.js`, `prices.js` | Forms |
 | `app/scale.js` | The weight field: one weighing, or several that add up |
+| `app/today.js` | Today's prices: one price typed per product, the others follow in step |
 | `app/bulk.js`, `import.js`, `price-list.js`, `slip.js` | Changing many prices or minimums at once, the Excel page, today's prices as pictures, and the warehouse slip without prices |
 | `app/goods.js` | The one goods chooser used in every form (F2 jumps to it) |
 | `app/select.js` | The one dropdown: a list under the button, or a sheet on a phone |

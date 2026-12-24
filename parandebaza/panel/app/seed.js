@@ -84,6 +84,9 @@ export function seed(now = Date.now()) {
   const docs = [], stock = {}, last = { in: 500, out: 1400, move: 70, pack: 30, open: 0, back: 10, fix: 20 };
   const put = doc => { if (doc.at > now || !apply(stock, doc)) return false; docs.push({ id: `${doc.type}-${++last[doc.type]}`, no: last[doc.type], ...doc }); return true; };
 
+  // Prices were last changed on different days of the past two weeks.
+  products.forEach((p, i) => { p.pricedAt = midnight - (i * 5 % 14) * DAY + 10 * 3_600_000; if (p.pricedAt > now) p.pricedAt = midnight - 14 * 3_600_000; });
+
   const from = s => ({ supplier: s.id, party: s.name }), to = c => ({ customer: c.id, party: c.name }), walkIn = buyers.at(-1);
   const bagged = products.filter(bagOf), filled = bagged.filter(p => packsOf(p).length);
   /** A load of bags on the scale: each one is a little more or less than what is written on it. */

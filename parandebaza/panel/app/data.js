@@ -117,7 +117,7 @@ export function importProducts(list, names) {
 
 /** New selling prices per kilo: { slug: { [grams] | loose | wholesale: price } }. */
 export function setPrices(prices) {
-  state.products = state.products.map(p => { const x = prices[p.slug]; return !x ? p : { ...p, wholesale: x.wholesale ?? p.wholesale, loose: { ...p.loose, perKg: x.loose ?? p.loose.perKg }, packs: p.packs.map(k => ({ ...k, perKg: x[k.g] ?? k.perKg })) }; });
+  state.products = state.products.map(p => { const x = prices[p.slug]; return !x ? p : { ...p, pricedAt: Date.now(), wholesale: x.wholesale ?? p.wholesale, loose: { ...p.loose, perKg: x.loose ?? p.loose.perKg }, packs: p.packs.map(k => ({ ...k, perKg: x[k.g] ?? k.perKg })) }; });
   save(); share();
 }
 

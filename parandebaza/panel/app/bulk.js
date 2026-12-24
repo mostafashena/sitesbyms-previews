@@ -12,6 +12,8 @@ export const startBulk = slugs => { f = { slugs: [...slugs], way: 'up', unit: 'p
 export const dropBulk = () => { f = undo = null; };
 /** The last bulk change, for the products page to offer taking it back: { count, back() }. */
 export const lastBulk = () => undo;
+/** Keeps the prices from before a change of `count` products, as setPrices takes them. */
+export const offerUndo = (count, before) => { undo = { count, back: () => { setPrices(before); undo = null; toast('قیمت‌های قبلی برگشت'); } }; };
 
 export function bulkPrices(main) {
   if (!f?.slugs.length) { main.innerHTML = empty('محصولی انتخاب نشده است', 'در صفحه محصولات، «انتخاب گروهی» را بزنید.'); return; }
@@ -55,7 +57,7 @@ export function bulkPrices(main) {
     if (!await ask(`قیمت ${num(changed.length)} محصول عوض شود؟`, loss && can('cost') ? `${num(loss)} قیمت زیر قیمت تمام‌شده می‌شود. بعد از ذخیره می‌توانید برگردانید.` : 'بعد از ذخیره هم می‌توانید برگردانید.', 'تغییر قیمت')) return;
     const take = k => Object.fromEntries(changed.map(x => [x.p.slug, Object.fromEntries(x.rows.map(r => [r.key, r[k]]))])), before = take('was');
     setPrices(take('perKg')); f = null;
-    undo = { count: changed.length, back: () => { setPrices(before); undo = null; toast('قیمت‌های قبلی برگشت'); } };
+    offerUndo(changed.length, before);
     toast(`قیمت ${num(changed.length)} محصول عوض شد`); location.hash = '#/products';
   };
 }
