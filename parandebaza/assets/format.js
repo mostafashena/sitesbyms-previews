@@ -8,6 +8,12 @@ export function weight(g) {
   return `${num(g / 1000)} کیلو`;
 }
 export const packName = g => g >= 20_000 ? `کیسه ${weight(g)}یی` : `بسته ${weight(g)}ی`.replace('کیلوی', 'کیلویی');
+/** The pack sizes of a product, smallest first: "کیسه ۵۰ کیلویی", "۲۰۰ گرم تا ۵۰ کیلو", "۱ تا ۵۰ کیلو". */
+export function packRange(sizes) {
+  const [a, b] = [sizes[0], sizes.at(-1)];
+  if (a === b) return packName(a);
+  return `${(a < 1000) === (b < 1000) ? num(a < 1000 ? a : a / 1000) : weight(a)} تا ${weight(b)}`;
+}
 export const packCount = (g, n) => `${num(n)} ${packName(g)}`;
 
 /** Persian and Arabic digits to Latin ones. */

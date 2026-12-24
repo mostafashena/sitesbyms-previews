@@ -1,18 +1,19 @@
 // Markup used both by the page generator and in the browser.
 import { BAG, birds, kinds, isBulk } from './catalog.js';
 import { cost } from './engine.js';
-import { num, toman, packName } from './format.js';
+import { num, toman, packName, packRange } from './format.js';
 import { href, productRoute } from './routes.js';
 
 export const ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 export const shot = (c, slug, kind, small = false) => `${c.root}assets/img/p/${slug}-${kind}${small ? '-s' : ''}.webp`;
 export const packPrice = (p, k) => cost(k.g, k.perKg ?? p.perKg.bag);
 
+/** Cards show the price of a kilo at the bag price, the lowest without a large order, so products can be compared. */
 export const card = (c, p, lazy = true) => `<article class="card" data-slug="${p.slug}">
   <a class="cover" href="${href(productRoute(p.slug), c)}" aria-label="${p.name}"></a>
   <div class="pic ${p.tone}"><img class="sack${p.brand ? ' dish' : ''}" src="${shot(c, p.slug, 'sack')}" width="600" height="800" alt=""${lazy ? ' loading="lazy"' : ''}><img class="alt" src="${shot(c, p.slug, 'mac')}" width="800" height="800" alt="" loading="lazy"></div>
   <div class="info"><h3>${p.name}</h3><p>${p.use}</p>
-    <div class="buyrow"><div><small>${packName(p.packs[0].g)}</small><b>${num(packPrice(p, p.packs[0]))} <span>تومان</span></b></div><button class="plus" type="button" data-sheet="${p.slug}" aria-label="انتخاب بسته ${p.name}">${ic('plus')}</button></div></div>
+    <div class="buyrow"><div><small>کیلویی${p.packs.some(k => (k.perKg ?? p.perKg.bag) !== p.perKg.bag) ? ' از' : ''}</small><b>${num(p.perKg.bag)} <span>تومان</span></b></div><button class="plus" type="button" data-sheet="${p.slug}" aria-label="انتخاب بسته ${p.name}">${ic('plus')}</button></div><div class="sizes">${packRange(p.packs.map(k => k.g))}</div></div>
 </article>`;
 
 export const step = (attrs, value = 0, label = 'تعداد') => `<div class="step"><button type="button" data-step="1" aria-label="بیشتر">${ic('plus')}</button><input ${attrs} inputmode="numeric" autocomplete="off" value="${num(value)}" aria-label="${label}"><button type="button" data-step="-1" aria-label="کمتر">${ic('minus')}</button></div>`;
