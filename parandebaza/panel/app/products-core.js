@@ -131,14 +131,14 @@ function indexed(p) {
     sizes: [...p.packs.filter(k => k.on).map(k => [k.g, fold(packName(k.g)).split(' ')]), ...(p.loose.on === false ? [] : [[LOOSE, ['فله', 'وزنی']]])] });
   return index.get(p);
 }
-/**
- * Products that contain every typed word in their name, code, pack size, category or birds, best match first: [{ p, size }].
- * `size` is the pack that was typed ("ارزن سفید 500", "101-2"), or null.
- */
 /** The brands in use, for a filter. */
 export const brandsOf = products => [...new Set(products.map(p => p.brand).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fa'));
 /** `brand` is '' for all goods, '-' for goods without a brand, or a brand's name. */
 export const ofBrand = (p, brand) => !brand || (brand === '-' ? !p.brand : p.brand === brand);
+/**
+ * Products that contain every typed word in their name, code, pack size, category or birds, best match first: [{ p, size }].
+ * `size` is the pack that was typed ("ارزن سفید 500", "101-2"), or null.
+ */
 export function searchProducts(list, text, kinds, birds) {
   const words = fold(text).split(' ').filter(Boolean);
   if (!words.length) return list.map(p => ({ p, size: null }));
@@ -154,6 +154,7 @@ export function searchProducts(list, text, kinds, birds) {
       if (code?.[1] === w && code[0] !== null) size = code[0]; else if (pack && number && !(code?.[1] === w)) size = pack[0]; else if (pack && pack[0] === LOOSE) size = LOOSE;
       score += hit;
     }
+    if (name === words.join(' ')) score += 9; // the whole name was typed: before longer names that contain it
     found.push([score, i, p, size]);
   });
   return found.sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(f => ({ p: f[2], size: f[3] }));
