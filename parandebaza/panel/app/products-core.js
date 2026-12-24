@@ -135,6 +135,10 @@ function indexed(p) {
  * Products that contain every typed word in their name, code, pack size, category or birds, best match first: [{ p, size }].
  * `size` is the pack that was typed ("ارزن سفید 500", "101-2"), or null.
  */
+/** The brands in use, for a filter. */
+export const brandsOf = products => [...new Set(products.map(p => p.brand).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fa'));
+/** `brand` is '' for all goods, '-' for goods without a brand, or a brand's name. */
+export const ofBrand = (p, brand) => !brand || (brand === '-' ? !p.brand : p.brand === brand);
 export function searchProducts(list, text, kinds, birds) {
   const words = fold(text).split(' ').filter(Boolean);
   if (!words.length) return list.map(p => ({ p, size: null }));

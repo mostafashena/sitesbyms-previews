@@ -93,7 +93,9 @@ export function seed(now = Date.now()) {
   const bought = new Set();
   const onHand = p => Object.keys(warehouses).reduce((sum, wh) => { const c = cellOf(stock, wh, p.slug); return sum + gramsOf(c.units, c.loose); }, 0);
 
-  for (const [wh, k] of [['main', 1], ['two', .4], ['shop', .1]]) {
+  // The longer the list, the less of each product, so the warehouses stay about as full.
+  const share = Math.min(1, 30 / products.length);
+  for (const [wh, k] of [['main', share], ['two', .4 * share], ['shop', .1 * share]]) {
     put({ type: 'open', wh, at: midnight - 46 * DAY, lines: products.map(p => ({ slug: p.slug, cost: buyPrice(p) + 700, loose: p.loose.on ? int(15, 60) * 1000 : 0,
       units: [...(bagOf(p) ? [load(p, Math.round(int(40, 110) * k) + 1)] : []), ...packsOf(p).map(x => unit(x.g, Math.round((wh === 'shop' ? 1 : .5) * int(40, 110))))] })) });
   }
@@ -106,7 +108,7 @@ export function seed(now = Date.now()) {
     if (int(0, 1) === 0 || d === 0 || d === 6) {
       // What was not bought yet or is running low comes first, together with other goods of the same supplier.
       const need = products.filter(p => !homeMade(p)).sort((a, b) => bought.has(a) - bought.has(b) || onHand(a) - onHand(b)), first = need[bought.has(need[0]) ? int(0, 2) : 0], seller = supplierOf(first);
-      const lines = [first, ...need.filter(p => p !== first && supplierOf(p) === seller)].slice(0, int(2, 3));
+      const lines = [first, ...need.filter(p => p !== first && supplierOf(p) === seller)].slice(0, int(2, 3) + Math.floor(products.length / 25));
       if (put({ type: 'in', wh: rnd() < .7 ? 'main' : 'two', at: d ? next() : Math.min(next(), now - 5 * 60_000), ...from(seller), theirNo: String(int(1000, 9999)), freight: int(6, 16) * 500_000, unload: int(2, 8) * 250_000,
         lines: lines.map(p => {
           const bag = bagOf(p), n = bag ? int(3, 9) * 10 : int(4, 10) * 10, size = bag?.g ?? packsOf(p).at(-1).g, units = [bag ? load(p, n) : unit(size, n)], perKg = buyPrice(p) + int(-4, 4) * 100;
