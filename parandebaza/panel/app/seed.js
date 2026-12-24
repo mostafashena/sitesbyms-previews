@@ -11,7 +11,7 @@ const person = (side, name, i, address = '') => ({ id: `${side}${i + 1}`, name, 
 // The ninth customer is the buyer in the shop who is on no list (WALK_IN in people.js).
 const buyers = ['مرغداری مهر', 'پرنده‌فروشی سپهر', 'کبوترداری آفتاب', 'فروشگاه دان بهار', 'مرغداری سبزدشت', 'پرنده‌سرای نغمه', 'عمده‌فروشی گندمک', 'فروشگاه حیوانات نیلوفر', 'خریدار حضوری'].map((n, i) => person('c', n, i));
 /** What each buyer keeps, so a poultry farm orders feed and a pigeon keeper pigeon mix. No entry: buys anything. */
-const keeps = { c1: ['layer', 'broiler'], c2: ['budgie', 'cockatiel'], c3: ['pigeon'], c5: ['layer', 'broiler'], c6: ['budgie', 'cockatiel', 'pigeon'], c8: ['cat', 'budgie', 'cockatiel'] };
+const keeps = { c1: ['layer', 'broiler'], c2: ['budgie', 'cockatiel', 'myna'], c3: ['pigeon'], c5: ['layer', 'broiler'], c6: ['budgie', 'cockatiel', 'pigeon', 'myna'], c8: ['cat', 'budgie', 'cockatiel'] };
 /** The goods of `list` that suit a buyer, or the whole list when none does. */
 const suited = (list, buyer) => { const own = list.filter(p => p.birds.some(b => keeps[buyer.id]?.includes(b))); return own.length ? own : list; };
 /** Invented suppliers for the goods without a brand; every brand gets a supplier of its own. */
@@ -83,6 +83,9 @@ export function seed(now = Date.now()) {
   const midnight = Math.floor((now + 12_600_000) / DAY) * DAY - 12_600_000;
   const docs = [], stock = {}, last = { in: 500, out: 1400, move: 70, pack: 30, open: 0, back: 10, fix: 20 };
   const put = doc => { if (doc.at > now || !apply(stock, doc)) return false; docs.push({ id: `${doc.type}-${++last[doc.type]}`, no: last[doc.type], ...doc }); return true; };
+
+  // Prices were last changed on different days of the past two weeks.
+  products.forEach((p, i) => { p.pricedAt = midnight - (i * 5 % 14) * DAY + 10 * 3_600_000; if (p.pricedAt > now) p.pricedAt = midnight - 14 * 3_600_000; });
 
   const from = s => ({ supplier: s.id, party: s.name }), to = c => ({ customer: c.id, party: c.name }), walkIn = buyers.at(-1);
   const bagged = products.filter(bagOf), filled = bagged.filter(p => packsOf(p).length);
