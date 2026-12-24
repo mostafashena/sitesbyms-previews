@@ -24,9 +24,9 @@ The `index.html` files are generated. After changing the catalogue, an article o
 
 `node _src/build.mjs <folder>` also writes a one-page preview to that folder.
 
-Product pictures are `assets/img/p/<slug>-<view>.webp`, plus a small `-s` copy. Views: `sack`, `pouch`, `bowl`, `mac` (close-up). `bowl` is optional: without a file it is left out of the gallery at build time.
+Product pictures are `assets/img/p/<slug>-<view>.webp`, plus a small `-s` copy. Views: `bag` (the bag with a window and a heap of the grain, on cards), `pack` (small pouch, own products only), `bowl`, `mac` (close-up). The band on a bag has the colour of the product's kind. The older `sack` and `pouch` files are kept for the admin panel. `bowl` is optional: without a file it is left out of the gallery at build time.
 
-Products of other companies have a `brand`. Their `sack` and `pouch` pictures are a cut-out bowl of the feed, never a Parande Baza bag, until the maker's own pack photos may be used. Goods without a 50 kg pack are sold in the maker's packs only and have no order by weight.
+Products of other companies have a `brand`. Their `bag` is a plain bag without a logo, never a Parande Baza bag, until the maker's own pack photos may be used. Goods without a 50 kg pack are sold in the maker's packs only and have no order by weight.
 
 When a product is removed, the build replaces its page with a redirect to the list, because the host never deletes files.
 

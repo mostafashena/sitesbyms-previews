@@ -34,7 +34,7 @@ export const overlays = () => `<dialog class="findbox" data-findbox aria-label="
 <details class="talk" data-talk><summary aria-label="راه‌های تماس">${ic('message-circle')}${ic('x')}</summary><div>${channels.map(h => channel(h, 'small')).join('')}</div></details>`;
 
 export const footer = c => `<footer class="foot"><div class="wrap">
-  <div class="call"><img src="${c.root}assets/img/pallet.webp" alt="" loading="lazy"><div><h2>سفارش و مشاوره</h2><a class="tel" href="${channels[0].url}" data-chan dir="ltr">${contact.phoneText}</a><p>${contact.address}</p></div>
+  <div class="call"><img src="${c.root}assets/img/pallet.webp?v=2" alt="" loading="lazy"><div><h2>سفارش و مشاوره</h2><a class="tel" href="${channels[0].url}" data-chan dir="ltr">${contact.phoneText}</a><p>${contact.address}</p></div>
    <ul>${channels.map(h => `<li><a class="${h.key}" href="${h.url}" data-chan${h.key === 'phone' ? '' : ' target="_blank" rel="noopener"'}>${ic(h.icon)}<span>${h.key === 'phone' ? 'تماس' : h.name}</span></a></li>`).join('')}</ul></div>
   <div class="brand"><img src="${c.root}assets/img/logo-horizontal-on-green.svg" alt="پرنده بازا" width="236" height="85" loading="lazy"><p>مرکز تخصصی ارزن و دان مرغ</p><p class="reach"><a href="${channels[0].url}" data-chan dir="ltr">${contact.phoneText}</a><span>${contact.address}</span></p></div>
   <nav class="goods" aria-label="محصولات"><h2>محصولات</h2>${Object.entries(kinds).map(([k, t]) => link(c, 'products', t, k)).join('')}${link(c, 'products', 'همه محصولات')}</nav>
@@ -50,7 +50,7 @@ const count = b => products.filter(p => p.birds.includes(b)).length;
 
 export const home = c => `
 <section class="hero">
-  <div class="stage" aria-hidden="true"><i class="sun"></i><picture><source media="(max-width:860px)" srcset="${c.root}assets/img/hero-m.webp"><img src="${c.root}assets/img/hero.webp" alt="" fetchpriority="high"></picture></div>
+  <div class="stage" aria-hidden="true"><i class="sun"></i><picture><source media="(max-width:860px)" srcset="${c.root}assets/img/hero-m.webp?v=2"><img src="${c.root}assets/img/hero.webp?v=2" alt="" fetchpriority="high"></picture></div>
   <div class="wrap"><div class="say"><h1>ارزن، غلات و خوراک پرندگان</h1><p>از بسته ۲۰۰ گرمی تا بار چند تنی.</p>
   ${finder('find-home', 'دنبال چه محصولی هستید؟')}</div></div>
 </section>
@@ -67,7 +67,7 @@ export const home = c => `
   <div class="grid">${['pigeon-mix', 'foreign-millet', 'gohardaneh-layer', 'cockatiel-mix', 'corn', 'sehramiz-pigeon', 'hemp-seed', 'gohardaneh-starter'].map(s => card(c, bySlug[s])).join('')}</div>
 </div></section>
 <section class="whole" id="wholesale"><div class="wrap">
-  <img src="${c.root}assets/img/pallet.webp" alt="پالت کیسه‌های پرنده بازا" width="1100" height="900" loading="lazy">
+  <img src="${c.root}assets/img/pallet.webp?v=2" alt="پالت کیسه‌های پرنده بازا" width="1100" height="900" loading="lazy">
   <div><h2>خرید عمده</h2><p>کیسه، بسته کوچک و سفارش وزنی را در یک بار جمع کنید. قیمت با وزن هر محصول حساب می‌شود.</p>
   <dl><div><dt>از ${weight(BAG)}</dt><dd>قیمت کیسه</dd></div><div><dt>از ${weight(WHOLESALE)}</dt><dd>۵٪ کمتر از قیمت کیسه</dd></div></dl>
   <a class="btn y" href="${href('products', { ...c, sub: 'bag' })}">انتخاب محصول ${ic('arrow-left')}</a></div>
@@ -100,8 +100,8 @@ export const list = c => `
 
 export const product = (c, p) => {
   const ready = ([k]) => k !== 'bowl' || existsSync(new URL(`../assets/img/p/${p.slug}-bowl.webp`, import.meta.url));
-  const own = !p.brand; // other brands are shown by their feed, not in our packs
-  const views = [own && ['sack', p.tone, `کیسه ${p.name}`], ['bowl', 'full', `${p.name} در کاسه`], own && ['pouch', p.tone, `بسته ${p.name}`], ['mac', 'full', `${p.name} از نزدیک`], ['photo', 'full', birdNames(p)]].filter(v => v && ready(v));
+  const own = !p.brand; // other brands get a plain bag without our logo, and no small pack of ours
+  const views = [['bag', p.tone, `کیسه ${p.name}`], ['bowl', 'full', `${p.name} در کاسه`], own && ['pack', p.tone, `بسته ${p.name}`], ['mac', 'full', `${p.name} از نزدیک`], ['photo', 'full', birdNames(p)]].filter(v => v && ready(v));
   const src = (k, s) => k === 'photo' ? photo(c, p.photo) : shot(c, p.slug, k, s);
   const related = products.filter(o => o !== p).map(o => [o.birds.filter(b => p.birds.includes(b)).length * 2 + (o.kind === p.kind), o]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]);
   const d = descriptions[p.slug];

@@ -5,7 +5,7 @@ import { href, productRoute } from './routes.js';
 import { search, plain } from './search.js';
 import { makeHolds, HOLD_MS } from './holds.js';
 import { contact, isOpen } from './contact.js';
-import { ic, shot, orderBox, step } from './views.js';
+import { ic, shot, packShot, orderBox, step } from './views.js';
 
 const html = document.documentElement;
 const ctx = { root: html.dataset.root, preview: 'preview' in html.dataset };
@@ -14,7 +14,7 @@ const visit = (name, sub) => { location.href = link(name, sub); };
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const lineShot = l => shot(ctx, l.slug, isWeightPriced(l) ? 'sack' : 'pouch', true);
+const lineShot = l => packShot(ctx, bySlug[l.slug], isWeightPriced(l));
 const pic = l => `<img src="${lineShot(l)}" width="150" height="200" alt="">`;
 const UNIT = { kg: 1000, t: 1e6 };
 
@@ -122,7 +122,7 @@ function order(form, onAdd) {
 
 function openSheet(slug) {
   const d = $('[data-sheetbox]'), p = bySlug[slug];
-  d.innerHTML = `<div class="shead ${p.tone}"><img src="${shot(ctx, slug, 'sack')}" alt=""><div><h2 id="sheet-t" tabindex="-1">${p.name}</h2><p>${p.use}</p><a href="${link(productRoute(slug))}">عکس‌ها و جزئیات</a></div><button class="tool" type="button" data-close aria-label="بستن">${ic('x')}</button></div>${orderBox(ctx, p)}`;
+  d.innerHTML = `<div class="shead ${p.tone}"><img src="${shot(ctx, slug, 'bag')}" alt=""><div><h2 id="sheet-t" tabindex="-1">${p.name}</h2><p>${p.use}</p><a href="${link(productRoute(slug))}">عکس‌ها و جزئیات</a></div><button class="tool" type="button" data-close aria-label="بستن">${ic('x')}</button></div>${orderBox(ctx, p)}`;
   order($('form', d), () => d.close());
   d.showModal();
   $('h2', d).focus();
@@ -142,7 +142,7 @@ function finder(el, onPick) {
   const all = () => { session.set(FIND, input.value.trim()); close(); $('[data-findbox]').close(); if (html.dataset.page === 'products') { ctx.preview ? dispatchEvent(new Event('hashchange')) : location.assign(link('products')); if (!ctx.preview) location.reload(); } else visit('products'); };
   const draw = () => {
     found = search(products, input.value); const shown = found.slice(0, 5), more = input.value.trim() && found.length > 5;
-    listbox.innerHTML = shown.map((p, i) => `<li role="option" id="${input.id}-${i}" aria-selected="false" data-slug="${p.slug}"><img src="${shot(ctx, p.slug, 'sack', true)}" width="150" height="200" alt=""><span><b>${p.name}</b><small>${p.use}</small></span><em>هر کیلو ${toman(p.perKg.bag)}</em></li>`).join('')
+    listbox.innerHTML = shown.map((p, i) => `<li role="option" id="${input.id}-${i}" aria-selected="false" data-slug="${p.slug}"><img src="${shot(ctx, p.slug, 'bag', true)}" width="150" height="200" alt=""><span><b>${p.name}</b><small>${p.use}</small></span><em>هر کیلو ${toman(p.perKg.bag)}</em></li>`).join('')
       + (more ? `<li role="option" class="all" id="${input.id}-all" aria-selected="false" data-all>دیدن هر ${num(found.length)} نتیجه ${ic('arrow-left')}</li>` : '')
       + (shown.length ? '' : '<li class="no">محصولی با این نام پیدا نشد. نام پرنده را امتحان کنید.</li>');
     listbox.hidden = false; at = -1; input.setAttribute('aria-expanded', 'true');
