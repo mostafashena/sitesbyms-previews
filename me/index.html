@@ -121,6 +121,19 @@ section{position:relative;z-index:2}
 h2{font-weight:800;font-size:clamp(40px,6.4vw,92px);line-height:.95;letter-spacing:-.045em}
 h2 em{font-family:var(--serif);font-weight:400;font-style:italic;letter-spacing:-.02em;color:var(--red)}
 
+/* film */
+.film-head{display:flex;justify-content:space-between;align-items:end;gap:30px;flex-wrap:wrap;margin-bottom:44px}
+.film-head p{max-width:360px;color:var(--mute)}
+.film{position:relative;aspect-ratio:16/9;border-radius:clamp(16px,2.4vw,28px);overflow:hidden;background:#000;border:1px solid var(--line2);box-shadow:0 40px 120px -40px var(--glow)}
+.film video{display:block;width:100%;height:100%;object-fit:cover}
+.film .play{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;cursor:pointer;background:linear-gradient(180deg,transparent 55%,rgba(11,11,12,.7));color:#fff;font-family:var(--mono);font-size:13px;text-align:left;transition:opacity .35s}
+.film .play i{position:absolute;right:clamp(16px,3.4vw,44px);bottom:clamp(16px,3.4vw,44px);width:clamp(60px,8vw,104px);aspect-ratio:1;border-radius:50%;background:var(--red);display:grid;place-items:center;box-shadow:0 0 0 0 var(--glow);animation:ping 2.2s infinite;transition:transform .3s}
+.film .play:hover i{transform:scale(1.07)}
+.film .play:focus-visible{outline:3px solid var(--red);outline-offset:-6px}
+.film .play svg{width:38%;height:38%;margin-left:7%}
+.film .play span{position:absolute;right:calc(clamp(16px,3.4vw,44px) + clamp(60px,8vw,104px) + 16px);bottom:calc(clamp(16px,3.4vw,44px) + clamp(60px,8vw,104px)/2);transform:translateY(50%)}
+.film.on .play{opacity:0;pointer-events:none;visibility:hidden}
+
 /* about */
 .about-text{font-size:clamp(24px,3.1vw,44px);line-height:1.22;letter-spacing:-.025em;font-weight:500;max-width:1100px}
 .about-text .w{color:#3a3936;transition:color .5s}
@@ -294,6 +307,27 @@ footer a:hover{color:var(--ink)}
 </div>
 
 <main>
+<section class="sec" id="film" style="padding-bottom:0">
+  <div class="wrap">
+    <div class="film-head">
+      <div>
+        <div class="label">Watch</div>
+        <h2>Me, in <em>one minute</em></h2>
+      </div>
+      <p>From <strong style="color:var(--ink);font-weight:600">v1.0</strong> to what's shipping now. Best with sound on.</p>
+    </div>
+    <div class="film" id="filmBox">
+      <video id="filmVideo" playsinline preload="none" poster="/me/film-poster.webp" width="1920" height="1080" aria-label="Mostafa Shenavaei, a one-minute career film">
+        <source src="/me/film-720.mp4" type="video/mp4" media="(max-width:860px)">
+        <source src="/me/film-1080.mp4" type="video/mp4">
+        <track kind="captions" src="/me/film.vtt" srclang="en" label="English">
+        <a href="/me/film-1080.mp4">Watch the film</a>
+      </video>
+      <button class="play" id="filmPlay" type="button" aria-label="Play the one-minute film"><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.53.85l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5Z"/></svg></i><span>Play · 1:00</span></button>
+    </div>
+  </div>
+</section>
+
 <section class="sec" id="about">
   <div class="wrap">
     <div class="label">About</div>
@@ -569,6 +603,13 @@ footer a:hover{color:var(--ink)}
       } else { n.classList.add('ch'); n.style.animationDelay=(r*.12 + i++*.035)+'s'; row.appendChild(n); }
     });
   });
+
+  // film: custom play button, native controls once it runs
+  (function(){
+    var v=document.getElementById('filmVideo'), b=document.getElementById('filmPlay'), box=document.getElementById('filmBox');
+    b.addEventListener('click',function(){ v.controls=true; box.classList.add('on'); var p=v.play(); if(p&&p.catch) p.catch(function(){ box.classList.remove('on'); v.controls=false; }); v.focus(); });
+    v.addEventListener('ended',function(){ v.controls=false; box.classList.remove('on'); v.load(); });
+  })();
 
   // duplicate marquee for seamless loop
   var mq=document.getElementById('mq'); mq.innerHTML += mq.innerHTML;
