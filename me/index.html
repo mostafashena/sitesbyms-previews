@@ -127,11 +127,11 @@ h2 em{font-family:var(--serif);font-weight:400;font-style:italic;letter-spacing:
 .film{position:relative;aspect-ratio:16/9;border-radius:clamp(16px,2.4vw,28px);overflow:hidden;background:#000;border:1px solid var(--line2);box-shadow:0 40px 120px -40px var(--glow)}
 .film video{display:block;width:100%;height:100%;object-fit:cover}
 .film .play{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;cursor:pointer;background:linear-gradient(180deg,transparent 55%,rgba(11,11,12,.7));color:#fff;font-family:var(--mono);font-size:13px;text-align:left;transition:opacity .35s}
-.film .play i{position:absolute;right:clamp(16px,3.4vw,44px);bottom:clamp(16px,3.4vw,44px);width:clamp(60px,8vw,104px);aspect-ratio:1;border-radius:50%;background:var(--red);display:grid;place-items:center;box-shadow:0 0 0 0 var(--glow);animation:ping 2.2s infinite;transition:transform .3s}
+.film .play i{position:absolute;left:6.1%;bottom:clamp(12px,3.4vw,44px);width:clamp(48px,8vw,104px);aspect-ratio:1;border-radius:50%;background:var(--red);display:grid;place-items:center;box-shadow:0 0 0 0 var(--glow);animation:ping 2.2s infinite;transition:transform .3s}
 .film .play:hover i{transform:scale(1.07)}
 .film .play:focus-visible{outline:3px solid var(--red);outline-offset:-6px}
 .film .play svg{width:38%;height:38%;margin-left:7%}
-.film .play span{position:absolute;right:calc(clamp(16px,3.4vw,44px) + clamp(60px,8vw,104px) + 16px);bottom:calc(clamp(16px,3.4vw,44px) + clamp(60px,8vw,104px)/2);transform:translateY(50%)}
+.film .play span{position:absolute;left:calc(6.1% + clamp(48px,8vw,104px) + 16px);bottom:calc(clamp(12px,3.4vw,44px) + clamp(48px,8vw,104px)/2);transform:translateY(50%)}
 .film.on .play{opacity:0;pointer-events:none;visibility:hidden}
 
 /* about */
@@ -317,7 +317,7 @@ footer a:hover{color:var(--ink)}
       <p>From <strong style="color:var(--ink);font-weight:600">v1.0</strong> to what's shipping now. Best with sound on.</p>
     </div>
     <div class="film" id="filmBox">
-      <video id="filmVideo" playsinline preload="none" poster="/me/film-poster.webp" width="1920" height="1080" aria-label="Mostafa Shenavaei, a one-minute career film">
+      <video id="filmVideo" playsinline preload="none" poster="/me/film-cover.webp" width="1920" height="1080" aria-label="Mostafa Shenavaei, a one-minute career film">
         <source src="/me/film-720.mp4" type="video/mp4" media="(max-width:860px)">
         <source src="/me/film-1080.mp4" type="video/mp4">
         <track kind="captions" src="/me/film.vtt" srclang="en" label="English">
