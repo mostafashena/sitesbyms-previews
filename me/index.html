@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"Person","name":"Mostafa Shenavaei","jobTitle":"Group Product Manager","url":"https://sitesbyms.com/me/","image":"https://sitesbyms.com/me/mostafa.webp","sameAs":["https://www.linkedin.com/in/mostafa-shenavaei"],"knowsLanguage":["fa","en","es"],"worksFor":{"@type":"Organization","name":"Eghamat24"},"alumniOf":[{"@type":"CollegeOrUniversity","name":"Ferdowsi University of Mashhad"},{"@type":"CollegeOrUniversity","name":"Victoria University of Wellington"}]}
+{"@context":"https://schema.org","@type":"Person","name":"Mostafa Shenavaei","jobTitle":"Group Product Manager","url":"https://sitesbyms.com/me/","image":"https://sitesbyms.com/me/mostafa.webp","sameAs":["https://www.linkedin.com/in/mostafa-shenavaei"],"knowsLanguage":["fa","en","es"],"worksFor":{"@type":"Organization","name":"Eghamat24"},"alumniOf":[{"@type":"CollegeOrUniversity","name":"Ferdowsi University of Mashhad"},{"@type":"CollegeOrUniversity","name":"Victoria University of Wellington"},{"@type":"HighSchool","name":"Wellington College"}]}
 </script>
 <style>
 :root{
@@ -223,6 +223,7 @@ h2 em{font-family:var(--serif);font-weight:400;font-style:italic;letter-spacing:
 .ed h4{font-size:clamp(22px,2.4vw,30px);font-weight:700;letter-spacing:-.03em;line-height:1.1}
 .ed p{color:var(--mute);font-family:var(--serif);font-style:italic;font-size:20px}
 .ed .k{margin-top:auto;padding-top:22px;font-family:var(--mono);font-size:11.5px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+.edu .ed:last-child:nth-child(odd){grid-column:1/-1}
 @media(max-width:760px){.edu{grid-template-columns:1fr}}
 
 /* side project */
@@ -318,9 +319,9 @@ footer a:hover{color:var(--ink)}
     </div>
     <div class="film" id="filmBox">
       <video id="filmVideo" playsinline preload="none" poster="/me/film-cover.webp" width="1920" height="1080" aria-label="Mostafa Shenavaei, a one-minute career film">
-        <source src="/me/film-720.mp4" type="video/mp4" media="(max-width:860px)">
-        <source src="/me/film-1080.mp4" type="video/mp4">
-        <track kind="captions" src="/me/film.vtt" srclang="en" label="English">
+        <source src="/me/film-720.mp4?v=2" type="video/mp4" media="(max-width:860px)">
+        <source src="/me/film-1080.mp4?v=2" type="video/mp4">
+        <track kind="captions" src="/me/film.vtt?v=2" srclang="en" label="English">
         <a href="/me/film-1080.mp4">Watch the film</a>
       </video>
       <button class="play" id="filmPlay" type="button" aria-label="Play the one-minute film"><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.53.85l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5Z"/></svg></i><span>Play · 1:00</span></button>
@@ -532,6 +533,7 @@ footer a:hover{color:var(--ink)}
     <div class="edu">
       <div class="ed rv"><span class="yr">2017 – 2022</span><h4>Software Engineering</h4><p>Ferdowsi University of Mashhad</p><span class="k">Degree</span></div>
       <div class="ed rv"><span class="yr">2015 – 2016</span><h4>Computer Science</h4><p>Victoria University of Wellington</p><span class="k">Study · New Zealand</span></div>
+      <div class="ed rv"><span class="yr">New Zealand</span><h4>High School Diploma</h4><p>Wellington College</p><span class="k">Diploma</span></div>
       <div class="ed rv"><span class="yr">2022</span><h4>Software Product Management Specialization</h4><p>University of Alberta · Coursera</p><span class="k">Certificate</span></div>
       <div class="ed rv"><span class="yr">2021</span><h4>Agile Transformation</h4><p>Asad Safari · Scrum.ir</p><span class="k">Certificate</span></div>
     </div>
